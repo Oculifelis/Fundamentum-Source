@@ -1,0 +1,43 @@
+{
+  "scheme": true,
+  "name": "Hyperfuse",
+  "backdrop": "#BF000000",
+  "colors": {
+    "fill": "#F52E2B33",
+    "frame": "#4E4858",
+    "rule": "#433D4C",
+    "title": "#E4E1E8",
+    "muted": "#8A8494",
+    "text": "#DEDAE3",
+    "strong": "#5CC8C4",
+    "soft": "#B3AEBB",
+    "mod": "#B3AEBB",
+    "nav": "#B79AE0"
+  },
+  "shadow": true,
+  "accent": {
+    "shift": 0.0,
+    "selection": 60
+  },
+  "well": {
+    "fill": "#3A3541",
+    "light": "#3A3541",
+    "shadow": "#5A5266",
+    "line": "#433D4C"
+  },
+  "page": {
+    "text": "#DEDAE3",
+    "heading": "#B79AE0",
+    "muted": "#8A8494",
+    "code": "#5CC8C4",
+    "rule": [
+      "#433D4C",
+      "#433D4C"
+    ],
+    "shadow": true
+  },
+  "slot": {
+    "fill": "#3A3541",
+    "edge": "#8E6BBF"
+  }
+}

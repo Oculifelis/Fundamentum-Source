@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:flint",
+  "traits": {
+    "traittest:t_ignite": 1
+  }
+}

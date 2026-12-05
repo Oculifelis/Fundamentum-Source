@@ -1,4 +1,5 @@
 {
+  "parent": "planks",
   "name": "Warped",
   "tags": [
     "dark",
@@ -6,7 +7,6 @@
     "textured",
     "minecraft"
   ],
-  "style": "textured",
   "backdrop": "#99000000",
   "colors": {
     "fill": "#FF0A2420",

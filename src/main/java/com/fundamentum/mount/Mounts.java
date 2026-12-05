@@ -7,7 +7,22 @@ import com.fundamentum.data.Unknown;
 import com.fundamentum.slots.Slots;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
+import com.fundamentum.config.ConfigValue;
+import com.fundamentum.config.FConfig;
+import com.fundamentum.event.Events;
+import com.fundamentum.event.FEvents;
+import com.fundamentum.port.FId;
+import com.fundamentum.port.FNet;
+import com.fundamentum.port.FStreamCodec;
 import com.google.gson.JsonObject;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -60,11 +75,25 @@ import org.jetbrains.annotations.Nullable;
  * or strider without its stick, a llama, a dolphin) is steered by Fundamentum (1.15.0): it turns with the rider's look,
  * walks with their movement keys at its "speed", and in water or with "flying" climbs and dives where they look.
  * Summoned mounts are never saved (leftovers are removed on load) and, unless the data says otherwise, take no damage.
+ * <p>
+ * Since 2.1.0: a mount that can die ({@code "invulnerable": false}) leaves its item on a cooldown when it does
+ * ({@code "death_cooldown"} ticks, default the {@code fundamentum:mounts} config's {@code death_cooldown_ticks}, 2400).
+ * {@code "walk_on"} is a fluid tag the mount stands on and {@code "climbs"} lets it climb walls like a spider. Summoning
+ * posts {@link Events.MountSummon} (cancelable) and putting it away posts {@link Events.MountDismiss} with the reason.
+ * Hits by a summoned mount count as its rider's summon: {@code summon_damage} and the whip mark apply, and its kills
+ * drop player loot. A mount entity that implements {@link RiderActions} hears the rider's attack key and the mount
+ * ability key (default G).
  */
 public final class Mounts {
     /** One mount item's definition. Stats left null keep the creature's own values. */
     public record Def(ResourceLocation entity, @Nullable Double speed, @Nullable Double jump, boolean flying, @Nullable Double flightSpeed,
-                      @Nullable Double stepHeight, @Nullable Double health, boolean invulnerable, @Nullable ResourceLocation body) {
+                      @Nullable Double stepHeight, @Nullable Double health, boolean invulnerable, @Nullable ResourceLocation body,
+                      @Nullable Integer deathCooldown, @Nullable ResourceLocation walkOn, boolean climbs) {
+        public Def(ResourceLocation entity, @Nullable Double speed, @Nullable Double jump, boolean flying, @Nullable Double flightSpeed,
+                   @Nullable Double stepHeight, @Nullable Double health, boolean invulnerable, @Nullable ResourceLocation body) {
+            this(entity, speed, jump, flying, flightSpeed, stepHeight, health, invulnerable, body, null, null, false);
+        }
+
         public Def(ResourceLocation entity, @Nullable Double speed, @Nullable Double jump, boolean flying, @Nullable Double flightSpeed,
                    @Nullable Double stepHeight, @Nullable Double health, boolean invulnerable) {
             this(entity, speed, jump, flying, flightSpeed, stepHeight, health, invulnerable, null);
@@ -74,7 +103,15 @@ public final class Mounts {
             return new Def(new ResourceLocation(json.get("entity").getAsString()), number(json, "speed"), number(json, "jump"),
                 json.has("flying") && json.get("flying").getAsBoolean(), number(json, "flight_speed"), number(json, "step_height"),
                 number(json, "health"), !json.has("invulnerable") || json.get("invulnerable").getAsBoolean(),
-                json.has("body") ? new ResourceLocation(json.get("body").getAsString()) : null);
+                json.has("body") ? new ResourceLocation(json.get("body").getAsString()) : null,
+                json.has("death_cooldown") ? json.get("death_cooldown").getAsInt() : null,
+                json.has("walk_on") ? new ResourceLocation(json.get("walk_on").getAsString().replaceFirst("^#", "")) : null,
+                json.has("climbs") && json.get("climbs").getAsBoolean());
+        }
+
+        /** Ticks the item waits after this mount dies: its own "death_cooldown", else the config default. */
+        public int deathCooldownTicks() {
+            return deathCooldown != null ? Math.max(0, deathCooldown) : cooldownConfig();
         }
 
         private static @Nullable Double number(JsonObject json, String field) {
@@ -96,7 +133,115 @@ public final class Mounts {
     /** Each player's summoned mount, and the item that summoned it. */
     private static final Map<UUID, Active> ACTIVE = new ConcurrentHashMap<>();
 
-    private record Active(Entity mount, Item item) {}
+    private static final String WALK_ON = "fundamentum:mount_walk_on";
+    private static final String CLIMBS = "fundamentum:mount_climbs";
+    /** Player persistent data: mount item id to the game time its death cooldown ends. */
+    private static final String COOLDOWNS = "fundamentum:mount_cooldowns";
+    /** Client side: walk_on and climbs of the mount this client rides (see {@link Traits}). */
+    private static final Map<Integer, Traits> CLIENT_TRAITS = new ConcurrentHashMap<>();
+    private static final Map<String, TagKey<Fluid>> FLUID_TAGS = new ConcurrentHashMap<>();
+    public static final FId CONFIG_ID = FId.of("fundamentum", "mounts");
+    public static final FId TRAITS = FId.of("fundamentum", "mount_traits");
+    public static final FId RIDER_ACTION = FId.of("fundamentum", "rider_action");
+    private static @Nullable ConfigValue<Integer> deathCooldownTicks;
+
+    private record Active(Entity mount, Item item, ItemStack stack, ServerPlayer player) {}
+
+    /** Server to the rider: mount {@code id}'s fluid tag to stand on ("" for none) and whether it climbs. */
+    public record Traits(int id, String walkOn, boolean climbs) {
+        public static final FStreamCodec<Traits> CODEC = FStreamCodec.composite(FStreamCodec.INT, Traits::id,
+            FStreamCodec.STRING, Traits::walkOn, FStreamCodec.BOOL, Traits::climbs, Traits::new);
+    }
+
+    /** Client to server: the rider pressed attack ({@code kind} 0) or let go of the mount ability key (1). */
+    public record RiderAction(int kind, int heldTicks) {
+        public static final FStreamCodec<RiderAction> CODEC = FStreamCodec.composite(FStreamCodec.INT, RiderAction::kind,
+            FStreamCodec.INT, RiderAction::heldTicks, RiderAction::new);
+    }
+
+    /** The default death cooldown from the {@code fundamentum:mounts} config. */
+    public static int cooldownConfig() {
+        return deathCooldownTicks == null ? 2400 : deathCooldownTicks.getOr(2400);
+    }
+
+    /** The UUID of a summoned mount's rider, or null for anything else. */
+    public static @Nullable UUID ownerId(@Nullable Entity entity) {
+        if (entity == null || !isSummoned(entity)) {
+            return null;
+        }
+        try {
+            return UUID.fromString(entity.getPersistentData().getString(OWNER));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** A summoned mount's rider on this server, or null. */
+    public static @Nullable ServerPlayer owner(@Nullable Entity entity) {
+        UUID id = ownerId(entity);
+        Active active = id == null ? null : ACTIVE.get(id);
+        if (active != null && active.mount() == entity) {
+            return active.player();
+        }
+        return id == null || !(entity.level() instanceof ServerLevel level) ? null : level.getServer().getPlayerList().getPlayer(id);
+    }
+
+    /**
+     * A damage source for a mount's own attack: the mount hits and the rider is the cause, so kills count as the rider's
+     * (player loot and experience) and the summon bonuses apply.
+     */
+    public static DamageSource damageSource(Entity mount, @Nullable Player rider) {
+        Holder<DamageType> type = mount.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.MOB_ATTACK);
+        return new DamageSource(type, mount, rider != null ? rider : mount);
+    }
+
+    /** Ticks left on a player's death cooldown for a mount item; 0 when it can be summoned. */
+    public static int cooldownLeft(Player player, Item item) {
+        CompoundTag tag = player.getPersistentData().getCompound(COOLDOWNS);
+        long left = tag.getLong(BuiltInRegistries.ITEM.getKey(item).toString()) - gameTime(player);
+        return left > 0 ? (int) Math.min(Integer.MAX_VALUE, left) : 0;
+    }
+
+    /** Starts a mount item's death cooldown for a player (0 or less clears it). */
+    public static void startCooldown(Player player, Item item, int ticks) {
+        CompoundTag tag = player.getPersistentData().getCompound(COOLDOWNS);
+        String key = BuiltInRegistries.ITEM.getKey(item).toString();
+        if (ticks <= 0) {
+            tag.remove(key);
+        } else {
+            tag.putLong(key, gameTime(player) + ticks);
+            player.getCooldowns().addCooldown(item, ticks);
+        }
+        player.getPersistentData().put(COOLDOWNS, tag);
+    }
+
+    private static long gameTime(Player player) {
+        return player.level() instanceof ServerLevel level ? level.getServer().overworld().getGameTime() : player.level().getGameTime();
+    }
+
+    /** True when a summoned mount stands on this fluid ("walk_on"), on either side. */
+    public static boolean walksOn(Entity entity, FluidState fluid) {
+        String tag;
+        if (entity.level().isClientSide()) {
+            Traits traits = CLIENT_TRAITS.get(entity.getId());
+            tag = traits == null ? "" : traits.walkOn();
+        } else {
+            tag = entity.getPersistentData().getString(WALK_ON);
+        }
+        if (tag.isEmpty() || fluid.isEmpty()) {
+            return false;
+        }
+        return fluid.is(FLUID_TAGS.computeIfAbsent(tag, t -> TagKey.create(Registries.FLUID, new ResourceLocation(t))));
+    }
+
+    /** True when a summoned mount climbs walls ("climbs"), on either side. */
+    public static boolean climbs(Entity entity) {
+        if (entity.level().isClientSide()) {
+            Traits traits = CLIENT_TRAITS.get(entity.getId());
+            return traits != null && traits.climbs();
+        }
+        return entity.getPersistentData().getBoolean(CLIMBS);
+    }
 
     /** The definition for a mount item, or null when it is not one. */
     public static @Nullable Def def(ItemStack stack) {
@@ -117,7 +262,7 @@ public final class Mounts {
     /** The hotkey: put the mount away if one is out, otherwise summon it. */
     public static void toggle(ServerPlayer player) {
         if (active(player) != null) {
-            dismiss(player);
+            dismiss(player, "key");
         } else {
             summon(player);
         }
@@ -125,12 +270,17 @@ public final class Mounts {
 
     /** Summons the mount in the player's mount slot and seats them on it; false (with a message) when there is none. */
     public static boolean summon(ServerPlayer player) {
-        dismiss(player);
+        dismiss(player, "other");
         ItemStack stack = Slots.equipped(player, Slots.MOUNT);
         Def def = def(stack);
         if (stack.isEmpty() || def == null) {
             player.displayClientMessage(stack.isEmpty() ? Component.translatable("fundamentum.mount.none")
                 : Component.translatable("fundamentum.mount.unknown", stack.getHoverName()), true);
+            return false;
+        }
+        int wait = cooldownLeft(player, stack.getItem());
+        if (wait > 0) {
+            player.displayClientMessage(Component.translatable("fundamentum.mount.cooldown", stack.getHoverName(), (wait + 19) / 20), true);
             return false;
         }
         // The entity type registry falls back to the pig, so check the id first.
@@ -175,13 +325,26 @@ public final class Mounts {
             }
         }
         mount.setNoGravity(def.flying());
-        ACTIVE.put(player.getUUID(), new Active(mount, stack.getItem()));
+        if (def.walkOn() != null) {
+            mount.getPersistentData().putString(WALK_ON, def.walkOn().toString());
+        }
+        if (def.climbs()) {
+            mount.getPersistentData().putBoolean(CLIMBS, true);
+        }
+        if (FEvents.post(new Events.MountSummon(player, mount, def, stack))) {
+            mount.discard();
+            return false;
+        }
+        ACTIVE.put(player.getUUID(), new Active(mount, stack.getItem(), stack, player));
         level.addFreshEntity(mount);
         player.startRiding(mount, true);
         // Vanilla would not let the rider steer this one (no stick, no saddle slot, a dolphin): Fundamentum steers it.
         if (mount instanceof Mob && mount.getControllingPassenger() != player) {
             mount.getPersistentData().putBoolean(STEER, true);
             Net.sendTo(CHANNEL, player, new SteerPayload(mount.getId(), true));
+        }
+        if (def.walkOn() != null || def.climbs()) {
+            FNet.toPlayer(player, new Traits(mount.getId(), def.walkOn() == null ? "" : def.walkOn().toString(), def.climbs()));
         }
         poof(mount);
         return true;
@@ -222,11 +385,29 @@ public final class Mounts {
 
     /** Puts a player's mount away, if they have one out. */
     public static void dismiss(Player player) {
+        dismiss(player, "other");
+    }
+
+    /**
+     * Puts a player's mount away, if they have one out, and posts {@link Events.MountDismiss} with {@code reason}
+     * ({@code key}, {@code rider_off}, {@code died}, {@code item_gone}, {@code rider_died}, {@code logout},
+     * {@code dimension} or {@code other}).
+     */
+    public static void dismiss(Player player, String reason) {
         Active active = ACTIVE.remove(player.getUUID());
-        if (active != null && active.mount().getPersistentData().getBoolean(STEER) && player instanceof ServerPlayer sp) {
-            Net.sendTo(CHANNEL, sp, new SteerPayload(active.mount().getId(), false));
+        if (active == null) {
+            return;
         }
-        if (active != null && !active.mount().isRemoved()) {
+        if (player instanceof ServerPlayer sp) {
+            if (active.mount().getPersistentData().getBoolean(STEER)) {
+                Net.sendTo(CHANNEL, sp, new SteerPayload(active.mount().getId(), false));
+            }
+            if (active.mount().getPersistentData().contains(WALK_ON) || active.mount().getPersistentData().getBoolean(CLIMBS)) {
+                FNet.toPlayer(sp, new Traits(active.mount().getId(), "", false));
+            }
+            FEvents.post(new Events.MountDismiss(sp, active.mount(), reason, active.stack()));
+        }
+        if (!active.mount().isRemoved()) {
             poof(active.mount());
             active.mount().ejectPassengers();
             active.mount().discard();
@@ -250,12 +431,33 @@ public final class Mounts {
     public static void init(IEventBus modBus) {
         Net.toServerUnit(CHANNEL, 0, TogglePayload.class, TogglePayload.INSTANCE, TogglePayload::handle);
         Net.toClient(CHANNEL, 1, SteerPayload.class, SteerPayload::encode, SteerPayload::decode, SteerPayload::handle);
+        if (deathCooldownTicks == null) {
+            deathCooldownTicks = FConfig.create(CONFIG_ID).integer("death_cooldown_ticks", 2400, 0, 1_000_000);
+        }
+        FNet.register(TRAITS, Traits.class, Traits.CODEC, FNet.Side.TO_CLIENT, (msg, ctx) -> {
+            if (msg.walkOn().isEmpty() && !msg.climbs()) {
+                CLIENT_TRAITS.remove(msg.id());
+            } else {
+                CLIENT_TRAITS.put(msg.id(), msg);
+            }
+        });
+        FNet.register(RIDER_ACTION, RiderAction.class, RiderAction.CODEC, FNet.Side.TO_SERVER, (msg, ctx) -> {
+            if (ctx.player() instanceof ServerPlayer player && player.isAlive() && player.getVehicle() instanceof RiderActions actions) {
+                if (msg.kind() == 0) {
+                    actions.riderAttack(player);
+                } else if (msg.kind() == 1) {
+                    actions.riderAbility(player, Mth.clamp(msg.heldTicks(), 0, 72000));
+                }
+            }
+        });
         MinecraftForge.EVENT_BUS.addListener(Mounts::tick);
-        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> dismiss(e.getEntity()));
-        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> dismiss(e.getEntity()));
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> dismiss(e.getEntity(), "logout"));
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> dismiss(e.getEntity(), "dimension"));
         MinecraftForge.EVENT_BUS.addListener((LivingDeathEvent e) -> {
             if (e.getEntity() instanceof Player player) {
-                dismiss(player);
+                dismiss(player, "rider_died");
+            } else if (isSummoned(e.getEntity())) {
+                mountDied(e.getEntity());
             }
         });
         MinecraftForge.EVENT_BUS.addListener((LivingAttackEvent e) -> {
@@ -271,6 +473,19 @@ public final class Mounts {
         });
     }
 
+    /** A summoned mount died: its item goes on the death cooldown and the mount is put away. */
+    private static void mountDied(Entity mount) {
+        for (Map.Entry<UUID, Active> entry : ACTIVE.entrySet()) {
+            if (entry.getValue().mount() == mount) {
+                ServerPlayer player = entry.getValue().player();
+                Def def = def(entry.getValue().stack());
+                startCooldown(player, entry.getValue().item(), def != null ? def.deathCooldownTicks() : cooldownConfig());
+                dismiss(player, "died");
+                return;
+            }
+        }
+    }
+
     /** Puts the mount away once its rider is off it, it died, or the item left the mount slot. */
     private static void tick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -278,9 +493,15 @@ public final class Mounts {
         }
         if (event.player instanceof ServerPlayer player) {
             Active active = ACTIVE.get(player.getUUID());
-            if (active != null && (player.getVehicle() != active.mount() || !active.mount().isAlive()
-                || player.tickCount % 10 == 0 && !Slots.equipped(player, Slots.MOUNT).is(active.item()))) {
-                dismiss(player);
+            if (active == null) {
+                return;
+            }
+            if (!active.mount().isAlive()) {
+                dismiss(player, "died");
+            } else if (player.getVehicle() != active.mount()) {
+                dismiss(player, "rider_off");
+            } else if (player.tickCount % 10 == 0 && !Slots.equipped(player, Slots.MOUNT).is(active.item())) {
+                dismiss(player, "item_gone");
             }
         }
     }
@@ -309,6 +530,7 @@ public final class Mounts {
     /** Client side: forget steered mounts when leaving a world. */
     static void clearClient() {
         CLIENT_STEERED.clear();
+        CLIENT_TRAITS.clear();
     }
 
     /** Client to server: the mount hotkey was pressed. */

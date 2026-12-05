@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:egg",
+  "traits": {
+    "traittest:t_args": 2
+  }
+}

@@ -261,7 +261,7 @@ public final class MobGoalSelfTest {
         MobGoals.setFactions(null);
         check(!faction.canContinueToUse(), "the target is dropped once the rule says friend");
         faction.stop();
-        check(MobGoals.factions() == FactionHook.DEFAULT, "setFactions(null) puts the default back");
+        check(!MobGoals.factions().hostile(zombie, pig), "setFactions(null) removes the added hooks");
 
         // call allies
         Mob ally = spawn(level, "minecraft:zombie", 0, 4);

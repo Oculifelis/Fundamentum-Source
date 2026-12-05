@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:diamond_sword",
+  "traits": {
+    "traittest:t_critc": 1
+  }
+}

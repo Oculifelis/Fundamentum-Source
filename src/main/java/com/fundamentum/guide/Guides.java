@@ -38,15 +38,20 @@ public final class Guides {
 
     /**
      * One mod's guide: its title, icon, the items that open it, its chapters, the look it picks ({@code theme}) and its
-     * accent colour (the chip in the list, the selected row and the page title).
+     * accent colour (the chip in the list, the selected row and the page title). A book with a {@code group} sits under
+     * a folding heading of that name in the list, shared with every other book that names the same group; "" for none.
      */
-    public record Book(String namespace, String title, FId icon, List<FId> openers, List<Chapter> chapters, FId theme, int accent) {
+    public record Book(String namespace, String title, FId icon, List<FId> openers, List<Chapter> chapters, FId theme, int accent, String group) {
         public Book(String namespace, String title, FId icon, List<FId> openers, List<Chapter> chapters) {
-            this(namespace, title, icon, openers, chapters, GuideTheme.DEFAULT_ID, accentFor(namespace));
+            this(namespace, title, icon, openers, chapters, GuideTheme.DEFAULT_ID, accentFor(namespace), "");
         }
 
         public Book(String namespace, String title, FId icon, List<FId> openers, List<Chapter> chapters, FId theme) {
-            this(namespace, title, icon, openers, chapters, theme, accentFor(namespace));
+            this(namespace, title, icon, openers, chapters, theme, accentFor(namespace), "");
+        }
+
+        public Book(String namespace, String title, FId icon, List<FId> openers, List<Chapter> chapters, FId theme, int accent) {
+            this(namespace, title, icon, openers, chapters, theme, accent, "");
         }
     }
 
@@ -57,11 +62,16 @@ public final class Guides {
     }
 
     /** Everything loaded: pages by id, books by namespace, the screen themes by id, and what could not be read. */
-    public record Library(Map<FId, GuidePage> pages, Map<String, Book> books, List<String> problems, Map<FId, GuideTheme> themes) {
+    public record Library(Map<FId, GuidePage> pages, Map<String, Book> books, List<String> problems, Map<FId, GuideTheme> themes,
+                          Map<FId, GuideTheme> schemes) {
         public static final Library EMPTY = new Library(Map.of(), Map.of(), List.of());
 
         public Library(Map<FId, GuidePage> pages, Map<String, Book> books, List<String> problems) {
-            this(pages, books, problems, Map.of());
+            this(pages, books, problems, Map.of(), Map.of());
+        }
+
+        public Library(Map<FId, GuidePage> pages, Map<String, Book> books, List<String> problems, Map<FId, GuideTheme> themes) {
+            this(pages, books, problems, themes, Map.of());
         }
 
         /** The look of a book's screen (the default theme for none). */
@@ -75,11 +85,21 @@ public final class Guides {
          * player's pick (or the default).
          */
         public GuideTheme themeFor(String namespace, FId playerTheme, boolean ownThemes) {
+            return themeFor(namespace, playerTheme, ownThemes, null);
+        }
+
+        /** As above; the player's colour scheme is laid over the player's theme when that theme takes schemes. */
+        public GuideTheme themeFor(String namespace, FId playerTheme, boolean ownThemes, FId scheme) {
+            return themeFor(namespace, playerTheme, ownThemes, scheme, false);
+        }
+
+        /** As above; in light mode a theme with a light variant shows that one. */
+        public GuideTheme themeFor(String namespace, FId playerTheme, boolean ownThemes, FId scheme, boolean light) {
             Book b = namespace == null ? null : this.books.get(namespace);
             if (ownThemes && b != null && !b.theme().equals(GuideTheme.DEFAULT_ID) && this.themes.containsKey(b.theme())) {
                 return this.themes.get(b.theme());
             }
-            return GuideTheme.of(this.themes, playerTheme);
+            return GuideTheme.of(this.themes, playerTheme, light).withScheme(scheme == null ? null : this.schemes.get(scheme));
         }
 
         public Chapter chapter(FId id) {
@@ -134,10 +154,35 @@ public final class Guides {
     public static Library build(Map<FId, String> pageSources, Map<String, String> chapterFiles, Map<FId, String> themeFiles) {
         List<String> problems = new ArrayList<>();
         Map<FId, GuideTheme> themes = new TreeMap<>();
+        Map<String, com.google.gson.JsonObject> raw = new TreeMap<>();
         for (Map.Entry<FId, String> e : new TreeMap<>(themeFiles).entrySet()) {
+            try {
+                raw.put(e.getKey().toString(), JsonParser.parseString(e.getValue()).getAsJsonObject());
+            } catch (Exception ex) {
+                problems.add("theme " + e.getKey() + ": skipped: " + ex.getMessage());
+            }
+        }
+        // colour schemes are theme files marked "scheme": true; they are kept apart from the themes
+        Map<FId, GuideTheme> schemes = new TreeMap<>();
+        for (java.util.Iterator<Map.Entry<String, com.google.gson.JsonObject>> it = raw.entrySet().iterator(); it.hasNext();) {
+            Map.Entry<String, com.google.gson.JsonObject> e = it.next();
+            if (!GuideTheme.isScheme(e.getValue())) continue;
+            String key = e.getKey();
+            com.google.gson.JsonObject value = e.getValue();
+            it.remove();
             List<String> bad = new ArrayList<>();
             try {
-                themes.put(e.getKey(), GuideTheme.parse(JsonParser.parseString(e.getValue()).getAsJsonObject(), bad));
+                schemes.put(FId.of(key), GuideTheme.parse(value, bad));
+            } catch (Exception ex) {
+                bad.add("skipped: " + ex.getMessage());
+            }
+            for (String p : bad) problems.add("scheme " + key + ": " + p);
+        }
+        // variants are their parent's file with new colours on top; one level deep
+        for (Map.Entry<String, com.google.gson.JsonObject> e : GuideThemeVariants.resolve(raw, problems).entrySet()) {
+            List<String> bad = new ArrayList<>();
+            try {
+                themes.put(FId.of(e.getKey()), GuideTheme.parse(e.getValue(), bad));
             } catch (Exception ex) {
                 bad.add("skipped: " + ex.getMessage());
             }
@@ -155,11 +200,14 @@ public final class Guides {
         Map<String, String[]> heads = new TreeMap<>();
         Map<String, List<FId>> openers = new TreeMap<>();
         Map<String, Integer> accents = new TreeMap<>();
+        Map<String, String> groups = new TreeMap<>();
         for (Map.Entry<String, String> e : new TreeMap<>(chapterFiles).entrySet()) {
             String ns = e.getKey();
             try {
                 JsonObject json = JsonParser.parseString(e.getValue()).getAsJsonObject();
                 heads.put(ns, new String[] {str(json, "title", ns), str(json, "icon", null)});
+                String group = str(json, "group", null);
+                if (!GuideGroups.name(group).isEmpty()) groups.put(ns, GuideGroups.name(group));
                 String theme = str(json, "theme", null);
                 if (theme != null) {
                     FId t = GuideParser.id(theme, "fundamentum", "theme", problems);
@@ -209,10 +257,10 @@ public final class Guides {
             list.sort(Comparator.comparingInt(Chapter::order).thenComparing(Chapter::title));
             books.put(ns, new Book(ns, head[0], head[1] == null ? null : GuideParser.id(head[1], "minecraft", "icon", problems),
                 List.copyOf(openers.getOrDefault(ns, List.of())), List.copyOf(list), picks.getOrDefault(ns, GuideTheme.DEFAULT_ID),
-                accents.getOrDefault(ns, accentFor(ns))));
+                accents.getOrDefault(ns, accentFor(ns)), groups.getOrDefault(ns, "")));
         }
         return new Library(java.util.Collections.unmodifiableMap(pages), java.util.Collections.unmodifiableMap(books), List.copyOf(problems),
-            java.util.Collections.unmodifiableMap(themes));
+            java.util.Collections.unmodifiableMap(themes), java.util.Collections.unmodifiableMap(schemes));
     }
 
     private static String str(JsonObject json, String key, String def) {

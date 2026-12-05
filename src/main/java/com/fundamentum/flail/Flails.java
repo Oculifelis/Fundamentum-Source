@@ -4,6 +4,7 @@ import com.fundamentum.enchant.FEnchantments;
 import com.fundamentum.enchant.WeaponHook;
 
 import com.fundamentum.compat.BetterCombat;
+import com.fundamentum.compat.MeleeDriver;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
 import com.fundamentum.trigger.Triggers;
@@ -307,7 +308,7 @@ public final class Flails {
         ResourceLocation item = BuiltInRegistries.ITEM.getKey(stack.getItem());
         State s = STATES.get(player.getUUID());
         if (s == null || !s.item.equals(item) || s.spec != spec) {
-            s = new State(item, spec, new FlailSim(spec, vec(Whips.hand(player, 1.0F))));
+            s = new State(item, spec, new FlailSim(spec, vec(grip(player, 1.0F, spec))));
             STATES.put(player.getUUID(), s);
         }
         return s;
@@ -331,13 +332,13 @@ public final class Flails {
         }
         // Better Combat's attack: the chain follows it on screen, its hits are Better Combat's.
         boolean swingingNow = player.swinging;
-        if (BetterCombat.drivesLeftClick(BETTER_COMBAT) && swingingNow && !s.swinging && (sim.mode == FlailSim.Mode.IDLE || sim.mode == FlailSim.Mode.SWING)) {
+        if (!MeleeDriver.fallback(player.getMainHandItem()) && swingingNow && !s.swinging && (sim.mode == FlailSim.Mode.IDLE || sim.mode == FlailSim.Mode.SWING)) {
             startSwing(player, s, true);
         }
         s.swinging = swingingNow;
         ServerLevel level = player.serverLevel();
         FlailSim.Mode before = sim.mode;
-        sim.step(vec(Whips.hand(player, 1.0F)), vec(player.getLookAngle()), Whips.solids(level));
+        sim.step(vec(grip(player, 1.0F, s.spec)), vec(player.getLookAngle()), Whips.solids(level));
         if (sim.mode == FlailSim.Mode.SPIN && sim.tick % 8 == 0) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS,
                 0.25F + 0.35F * (float) sim.chargeNow(), 0.7F + 0.6F * (float) sim.chargeNow());
@@ -632,7 +633,7 @@ public final class Flails {
         FLAILS.onLoad(t -> invalidate());
         MATERIALS.onLoad(t -> invalidate());
         KINDS.onLoad(t -> invalidate());
-        Triggers.register(stack -> !BetterCombat.drivesLeftClick(BETTER_COMBAT) && spec(stack) != null, new Triggers.Handler() {
+        Triggers.register(stack -> spec(stack) != null && MeleeDriver.fallback(stack), new Triggers.Handler() {
             @Override
             public void press(ServerPlayer player, ItemStack stack) {
                 swing(player);
@@ -737,5 +738,18 @@ public final class Flails {
         }
         return BuiltInRegistries.PARTICLE_TYPE.getOptional(key).filter(t -> t instanceof SimpleParticleType)
             .map(t -> (ParticleOptions) (SimpleParticleType) t).orElse(null);
+    }
+
+    /**
+     * Where the chain starts: the hand, or the tip of the held handle when the flail has one ({@code "handle"}). The handle
+     * stands up from the hand and leans along the look.
+     */
+    public static net.minecraft.world.phys.Vec3 grip(net.minecraft.world.entity.player.Player player, float partialTicks, FlailSpec spec) {
+        net.minecraft.world.phys.Vec3 hand = Whips.hand(player, partialTicks);
+        if (spec.handle <= 0) {
+            return hand;
+        }
+        net.minecraft.world.phys.Vec3 dir = player.getViewVector(partialTicks).scale(0.55).add(0, 0.85, 0).normalize();
+        return hand.add(dir.scale(spec.handle * player.getScale()));
     }
 }

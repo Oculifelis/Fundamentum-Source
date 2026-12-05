@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:compass",
+  "traits": {
+    "traittest:c_bare_body": 1
+  }
+}

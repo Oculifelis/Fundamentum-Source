@@ -1,0 +1,26 @@
+{
+  "colour": "#80A060",
+  "tiers": [
+    [
+      {
+        "type": "apply_effect",
+        "effect": "minecraft:nausea",
+        "duration": 100,
+        "conditions": {
+          "type": "crit"
+        }
+      }
+    ],
+    [
+      {
+        "type": "apply_effect",
+        "effect": "minecraft:nausea",
+        "duration": 200,
+        "amplifier": 1,
+        "conditions": {
+          "type": "crit"
+        }
+      }
+    ]
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "traittest:marker",
+        "amount": 6,
+        "conditions": {
+          "type": "target_tag",
+          "tag": "minecraft:undead"
+        }
+      }
+    ]
+  ]
+}

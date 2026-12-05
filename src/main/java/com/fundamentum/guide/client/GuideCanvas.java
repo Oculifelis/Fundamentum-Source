@@ -34,6 +34,10 @@ public final class GuideCanvas extends AbstractWidget {
     }
 
     private static final Map<FId, LivingEntity> ENTITIES = new HashMap<>();
+
+    static void clearEntities() {
+        ENTITIES.clear();
+    }
     private final Consumer<FId> onLink;
     private final GuideTheme theme;
     private GuideLayout.Result content = new GuideLayout.Result(List.of(), 0);
@@ -143,6 +147,9 @@ public final class GuideCanvas extends AbstractWidget {
     static LivingEntity entity(FId id) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return null;
+        if (!ENTITIES.isEmpty() && ENTITIES.values().iterator().next().level() != mc.level) {
+            ENTITIES.clear();
+        }
         LivingEntity cached = ENTITIES.get(id);
         if (cached != null && cached.level() == mc.level) return cached;
         EntityType<?> type = FVanilla.entityType(id);

@@ -6,6 +6,7 @@ import com.fundamentum.enchant.WeaponHook;
 import com.fundamentum.config.Timers;
 import com.fundamentum.port.FLife;
 import com.fundamentum.compat.BetterCombat;
+import com.fundamentum.compat.MeleeDriver;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
 import com.fundamentum.damage.DamageClasses;
@@ -157,7 +158,7 @@ public final class Gauntlets {
         ItemStack main = player.getMainHandItem();
         GauntletDefinition def = def(main);
         Puncher p = PUNCHERS.computeIfAbsent(player.getUUID(), k -> new Puncher());
-        if (def == null || BetterCombat.drivesLeftClick(BETTER_COMBAT)) {
+        if (def == null || !MeleeDriver.fallback(main)) {
             // Not a gauntlet, or Better Combat plays the combo from the weapon attributes: count nothing here.
             p.combo.reset();
             p.target = null;

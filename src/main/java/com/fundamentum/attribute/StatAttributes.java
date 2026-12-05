@@ -60,6 +60,8 @@ public final class StatAttributes {
     /** Multiplier on the damage a player's minions deal (see com.fundamentum.summon.Summons). */
     public static final RegistryObject<Attribute> SUMMON_DAMAGE = add("summon_damage", 1, 0, 1024);
     /** Multiplier on wing flight time (see com.fundamentum.wings.Wings). */
+    /** Extra minions each worn summon item calls, on top of its own "count" (2.1.0). */
+    public static final RegistryObject<Attribute> SUMMON_COUNT = add("summon_count", 0, 0, 64);
     public static final RegistryObject<Attribute> WING_FLIGHT_TIME = add("wing_flight_time", 1, 0, 16);
     /** Dodge charges a player holds; 0 means no dodge at all (see com.fundamentum.dodge.Dodges). */
     public static final RegistryObject<Attribute> DODGE_CHARGES = add("dodge_charges", 0, 0, 20);

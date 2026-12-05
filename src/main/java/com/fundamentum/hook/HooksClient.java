@@ -1,7 +1,10 @@
 package com.fundamentum.hook;
 
 import com.fundamentum.client.Keys;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
@@ -9,7 +12,10 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -21,7 +27,29 @@ import net.minecraftforge.fml.common.Mod;
 public final class HooksClient {
     /** Hooks this client already let go of, until the server removes them. */
     private static final Set<Integer> RELEASED = new HashSet<>();
+    /** Client-side grappling hooks currently in the world, maintained by join/leave events to avoid per-tick entity scans. */
+    private static final Set<HookEntity> ACTIVE = Collections.newSetFromMap(new IdentityHashMap<>());
     private static boolean jumpWasDown;
+
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof HookEntity hook) {
+            ACTIVE.add(hook);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLeave(EntityLeaveLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof HookEntity hook) {
+            ACTIVE.remove(hook);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ACTIVE.clear();
+        RELEASED.clear();
+    }
 
     @SubscribeEvent
     public static void tick(TickEvent.ClientTickEvent event) {
@@ -40,7 +68,17 @@ public final class HooksClient {
         boolean jumpDown = Minecraft.getInstance().options.keyJump.isDown();
         boolean jumped = jumpDown && !jumpWasDown;
         jumpWasDown = jumpDown;
-        List<HookEntity> mine = player.level().getEntitiesOfClass(HookEntity.class, player.getBoundingBox().inflate(64), h -> h.getOwner() == player);
+        if (ACTIVE.isEmpty()) {
+            RELEASED.clear();
+            return;
+        }
+        ACTIVE.removeIf(h -> h.isRemoved() || h.level() != player.level());
+        List<HookEntity> mine = new ArrayList<>();
+        for (HookEntity h : ACTIVE) {
+            if (h.getOwner() == player && h.distanceToSqr(player) <= 64.0 * 64.0) {
+                mine.add(h);
+            }
+        }
         if (mine.isEmpty()) {
             RELEASED.clear();
             return;

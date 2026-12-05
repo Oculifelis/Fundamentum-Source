@@ -56,6 +56,11 @@ public final class ItemStats {
         MinecraftForge.EVENT_BUS.addListener(ItemStats::modifiers);
     }
 
+    /** True when item_stats has an entry for this item (its base stats then win over a weapon type's). */
+    public static boolean has(net.minecraft.world.item.Item item) {
+        return entries.containsKey(BuiltInRegistries.ITEM.getKey(item));
+    }
+
     private static Map<ResourceLocation, Entry> read(Map<ResourceLocation, JsonObject> raw) {
         Map<ResourceLocation, Entry> out = new HashMap<>();
         for (var e : raw.entrySet()) {

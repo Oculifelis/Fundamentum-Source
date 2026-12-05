@@ -1,0 +1,20 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:battleaxes",
+    "#spartan_weaponry_unofficial:battleaxes"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 0.9,
+  "traits": {
+    "fundamentum:shield_breaker": 2,
+    "fundamentum:sweeping": 1,
+    "fundamentum:two_handed": 1
+  }
+}

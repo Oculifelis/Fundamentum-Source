@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:clay_ball",
+  "traits": {
+    "traittest:t_script": 1
+  }
+}

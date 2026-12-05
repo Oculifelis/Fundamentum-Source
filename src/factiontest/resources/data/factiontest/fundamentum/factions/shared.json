@@ -1,0 +1,10 @@
+{
+  "name": "Shared Base",
+  "color": "#111111",
+  "members": ["minecraft:witch"],
+  "relations": { "factiontest:raiders": { "type": "enemy", "spill": 0 } },
+  "ranks": [
+    { "id": "a", "min": -1000, "attitude": "neutral" },
+    { "id": "b", "min": 100, "attitude": "friendly", "price": 0.9 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "knockback",
+        "strength": 2.0
+      }
+    ]
+  ]
+}

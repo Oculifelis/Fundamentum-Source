@@ -17,11 +17,11 @@ mixin {
     config 'fundamentum.mixins.json'
 }
 
-version = "${mod_version}+${minecraft_version}"
+version = "${minecraft_version}-${mod_version}"
 group = mod_group_id
 
 base {
-    archivesName = "${mod_id}-forge"
+    archivesName = "${mod_id}"
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -166,6 +166,16 @@ minecraft {
                 property 'fundamentum.dodgetest', 'true'
                 workingDirectory project.file('run-dodgetest')
             }
+            // gradlew runServer -Pcovtest: public API no other suite checks (covtest/CovSelfTest), stops the server when done
+            if (project.hasProperty('covtest')) {
+                property 'fundamentum.covtest', 'true'
+                workingDirectory project.file('run-covtest')
+            }
+            // gradlew runServer -Pmounttest: 2.1.0 mount and summon additions (mount/MountSelfTest), stops the server when done
+            if (project.hasProperty('mounttest')) {
+                property 'fundamentum.mounttest', 'true'
+                workingDirectory project.file('run-mounttest')
+            }
             // gradlew runServer -Psummontoggletest: the summon switch (summon/SummonToggleSelfTest), stops the server when done
             if (project.hasProperty('summontoggletest')) {
                 property 'fundamentum.summontoggletest', 'true'
@@ -175,6 +185,11 @@ minecraft {
             if (project.hasProperty('combattest')) {
                 property 'fundamentum.combattest', 'true'
                 workingDirectory project.file('run-combattest')
+            }
+            // gradlew runServer -Ptraittest: weapon traits, weapon types, assignments, every effect and condition, reload (trait/TraitSelfTest), stops the server when done
+            if (project.hasProperty('traittest')) {
+                property 'fundamentum.traittest', 'true'
+                workingDirectory project.file('run-traittest')
             }
             // gradlew runServer -Pfactiontest: rep, ranks, members, attitudes, prices, acts, joining, alignment, drift (faction/FactionSelfTest), stops the server when done
             if (project.hasProperty('factiontest')) {
@@ -484,6 +499,16 @@ if (project.hasProperty('dodgetest')) {
     sourceSets.main.java.srcDir 'src/dodgetest/java'
     sourceSets.main.resources.srcDir 'src/dodgetest/resources'
 }
+// The coverage test's code and data, only in -Pcovtest runs
+if (project.hasProperty('covtest')) {
+    sourceSets.main.java.srcDir 'src/covtest/java'
+    sourceSets.main.resources.srcDir 'src/covtest/resources'
+}
+// The 2.1.0 mount test's code and data, only in -Pmounttest runs
+if (project.hasProperty('mounttest')) {
+    sourceSets.main.java.srcDir 'src/mounttest/java'
+    sourceSets.main.resources.srcDir 'src/mounttest/resources'
+}
 // The summon switch test's code and data, only in -Psummontoggletest runs
 if (project.hasProperty('summontoggletest')) {
     sourceSets.main.java.srcDir 'src/summontoggletest/java'
@@ -495,6 +520,11 @@ if (project.hasProperty('combattest')) {
     sourceSets.main.java.srcDir 'src/combattest/java'
 }
 
+// The trait test's code and data, only in -Ptraittest runs
+if (project.hasProperty('traittest')) {
+    sourceSets.main.java.srcDir 'src/traittest/java'
+    sourceSets.main.resources.srcDir 'src/traittest/resources'
+}
 // The faction test's code and data, only in -Pfactiontest runs
 if (project.hasProperty('factiontest')) {
     sourceSets.main.java.srcDir 'src/factiontest/java'
@@ -561,7 +591,7 @@ tasks.named('processResources', ProcessResources).configure {
 
 tasks.named('jar', Jar).configure {
     manifest {
-        attributes(['Specification-Title': mod_id, 'Implementation-Title': project.name, 'Implementation-Version': project.jar.archiveVersion,
+        attributes(['Specification-Title': mod_id, 'Implementation-Title': project.name, 'Implementation-Version': mod_version,
                     'MixinConfigs': 'fundamentum.mixins.json'])
     }
     finalizedBy 'reobfJar'
@@ -577,7 +607,7 @@ publishing {
     }
     repositories {
         // -Pfundamentum_publish_repo=<dir> publishes elsewhere (a worktree's own repo/)
-        maven { url = project.findProperty('fundamentum_publish_repo') ?: 'H:/AI_MC_Modding/Fundamentum/repo' }
+        maven { url = project.findProperty('fundamentum_publish_repo') ?: layout.buildDirectory.dir("repo").get().asFile }
     }
 }
 
@@ -640,4 +670,11 @@ if (project.hasProperty('jadetest')) {
     dependencies {
         runtimeOnly fg.deobf("maven.modrinth:jade:${jade_version}")
     }
+}
+
+// Release jar name, the same format for every mod and MC version: <modid>-<mc>-<version>.jar
+afterEvaluate {
+    def releaseVersion = project.version.toString().replaceFirst(/\+(?:mc)?\d+(?:\.\d+)*/, '').replaceFirst(/-(?:neoforge|forge|fabric)$/, '')
+    def releaseJar = ['remapJar', 'reobfJar', 'jar'].collect { tasks.findByName(it) }.find { it instanceof AbstractArchiveTask }
+    if (releaseJar != null) releaseJar.archiveFileName.set("${project.mod_id}-${project.minecraft_version}-${releaseVersion}.jar")
 }
