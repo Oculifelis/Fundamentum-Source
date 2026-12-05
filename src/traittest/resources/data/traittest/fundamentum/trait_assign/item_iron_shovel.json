@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:iron_shovel",
+  "traits": {
+    "traittest:t_absorb": 1
+  }
+}

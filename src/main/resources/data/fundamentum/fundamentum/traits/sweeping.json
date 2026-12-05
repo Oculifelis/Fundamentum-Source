@@ -1,0 +1,23 @@
+{
+  "colour": "#E0D070",
+  "tiers": [
+    [
+      {
+        "type": "sweep",
+        "ratio": 0.25
+      }
+    ],
+    [
+      {
+        "type": "sweep",
+        "ratio": 0.5
+      }
+    ],
+    [
+      {
+        "type": "sweep",
+        "ratio": 0.75
+      }
+    ]
+  ]
+}

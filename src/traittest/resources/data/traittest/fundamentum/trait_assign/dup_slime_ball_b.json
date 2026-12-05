@@ -1,0 +1,5 @@
+{
+  "items": "minecraft:slime_ball",
+  "remove": ["traittest:t_dup"],
+  "priority": 1
+}

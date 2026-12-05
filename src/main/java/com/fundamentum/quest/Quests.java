@@ -127,6 +127,10 @@ public final class Quests {
         initialised = true;
         FLife.jsonData(FId.of("fundamentum", "quests"), "fundamentum/quests", Quests::load);
         FLife.serverTick(Quests::tick);
+        FLife.serverStopped(s -> {
+            OFFERS.clear();
+            WAS_NIGHT.clear();
+        });
         NeoForge.EVENT_BUS.addListener(Quests::onDeath);
         NeoForge.EVENT_BUS.addListener(Quests::onBreak);
         NeoForge.EVENT_BUS.addListener(Quests::onPlace);

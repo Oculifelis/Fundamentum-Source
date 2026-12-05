@@ -1,0 +1,7 @@
+{
+  "items": "minecraft:lapis_lazuli",
+  "traits": {
+    "traittest:t_heal": 1
+  },
+  "priority": 0
+}

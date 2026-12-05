@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "iframe_cut",
+        "ticks": 5
+      }
+    ]
+  ]
+}

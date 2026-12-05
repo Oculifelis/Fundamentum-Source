@@ -254,6 +254,7 @@ public final class TransferSelfTest {
                 .getMethod("selfCheck", Level.class, BlockPos.class).invoke(null, level, B);
             for (String f : fails) check(false, "Thaumaturge bridge: " + f);
             check(fails.isEmpty(), "Thaumaturge sees exposed buffers, and the bridge reads and moves its essentia");
+            for (String a : ThaumAspectCheck.run()) check(a.startsWith("PASS "), "Thaumaturge aspects: " + a.substring(5));
         } else {
             check(!Essentia.bridged(), "no bridge without Thaumaturge");
         }

@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:wooden_hoe",
+  "traits": {
+    "traittest:c_behind": 1
+  }
+}

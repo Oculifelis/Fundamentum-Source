@@ -93,7 +93,7 @@ public final class GuideSplitShot {
     }
 
     private static int divider(Minecraft mc) throws Exception {
-        return b(mc, "folded") ? i(mc, "px") + 10 : i(mc, "tx") + i(mc, "tw") + 6;
+        return b(mc, "folded") ? i(mc, "px") + 10 : i(mc, "tx") + i(mc, "tw") + 8;
     }
 
     private static int mid(Minecraft mc) throws Exception {

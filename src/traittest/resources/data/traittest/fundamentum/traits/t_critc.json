@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "crit_chance",
+        "chance": 1.0
+      }
+    ]
+  ]
+}

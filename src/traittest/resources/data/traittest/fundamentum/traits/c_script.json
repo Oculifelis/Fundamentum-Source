@@ -1,0 +1,15 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "traittest:script_fx",
+        "phase": "damage",
+        "add": 3,
+        "conditions": {
+          "type": "target_tag",
+          "tag": "minecraft:undead"
+        }
+      }
+    ]
+  ]
+}

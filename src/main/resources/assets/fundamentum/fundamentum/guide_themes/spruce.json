@@ -1,11 +1,11 @@
 {
+  "parent": "planks",
   "name": "Spruce",
   "tags": [
     "dark",
     "textured",
     "minecraft"
   ],
-  "style": "textured",
   "backdrop": "#99000000",
   "colors": {
     "fill": "#FF24180E",

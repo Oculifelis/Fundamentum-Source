@@ -56,7 +56,7 @@ import org.slf4j.LoggerFactory;
  * A file can hold one entry or {@code "goals": [...]}; an entry may give {@code "phases": [...]} to run only during
  * those boss phases. Goals go onto mobs as they join a level, and are swapped for the new set on /reload. Mobs run by
  * a brain (villagers, piglins, axolotls and the like) are skipped, since their behaviour does not use goals. Other mods
- * add goal types with {@link #register}, a faction rule with {@link #setFactions} and shot code with
+ * add goal types with {@link #register}, faction rules with {@link #addFactions} and shot code with
  * {@link #addShooter}.
  */
 public final class MobGoals {
@@ -79,7 +79,31 @@ public final class MobGoals {
     private static final List<MobShooter> SHOOTERS = new CopyOnWriteArrayList<>();
     private static final Map<Mob, List<Added>> APPLIED = Collections.synchronizedMap(new WeakHashMap<>());
     private static volatile List<Entry> entries = List.of();
-    private static volatile FactionHook factions = FactionHook.DEFAULT;
+    private static final List<FactionHook> FACTION_HOOKS = new CopyOnWriteArrayList<>();
+    private static volatile FactionHook baseFactions;
+    private static final FactionHook FACTIONS = new FactionHook() {
+        @Override
+        public boolean hostile(Mob self, LivingEntity other) {
+            Answer a = ask(self, other, true);
+            return a == Answer.PASS ? DEFAULT.hostile(self, other) : a == Answer.YES;
+        }
+
+        @Override
+        public boolean allied(Mob self, LivingEntity other) {
+            Answer a = ask(self, other, false);
+            return a == Answer.PASS ? DEFAULT.allied(self, other) : a == Answer.YES;
+        }
+
+        @Override
+        public Answer hostility(Mob self, LivingEntity other) {
+            return Answer.of(hostile(self, other));
+        }
+
+        @Override
+        public Answer alliance(Mob self, LivingEntity other) {
+            return Answer.of(allied(self, other));
+        }
+    };
     private static MinecraftServer server;
     private static boolean initialised;
 
@@ -129,13 +153,57 @@ public final class MobGoals {
         return Set.copyOf(TYPES.keySet());
     }
 
-    /** Sets who counts as friend or foe for the faction-aware goals; null puts the default back. */
-    public static void setFactions(FactionHook hook) {
-        factions = hook == null ? FactionHook.DEFAULT : hook;
+    /** Adds a friend-or-foe rule on top of the others; it is asked before every rule added earlier. */
+    public static void addFactions(FactionHook hook) {
+        if (hook != null && hook != FACTIONS) FACTION_HOOKS.add(0, hook);
     }
 
+    public static void removeFactions(FactionHook hook) {
+        FACTION_HOOKS.remove(hook);
+    }
+
+    /**
+     * Old single-hook API. A hook is now added on top of the others instead of replacing them; null removes every
+     * hook added through {@link #addFactions} or here. Fundamentum's data factions stay either way.
+     */
+    @Deprecated
+    public static void setFactions(FactionHook hook) {
+        if (hook == null) FACTION_HOOKS.clear();
+        else addFactions(hook);
+    }
+
+    /** The bottom rule, under every added hook: Fundamentum's data factions. Not for other mods. */
+    public static void setBaseFactions(FactionHook hook) {
+        baseFactions = hook;
+    }
+
+    /** The combined rule the goals use: every added hook, newest first, then the data factions, then the default. */
     public static FactionHook factions() {
-        return factions;
+        return FACTIONS;
+    }
+
+    /** Set while a hook is being asked; a hook that calls back into the combined rule gets no opinion, never a loop. */
+    private static final ThreadLocal<Boolean> ASKING = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    private static FactionHook.Answer ask(Mob self, LivingEntity other, boolean hostile) {
+        if (ASKING.get()) return FactionHook.Answer.PASS;
+        ASKING.set(Boolean.TRUE);
+        try {
+            return askHooks(self, other, hostile);
+        } finally {
+            ASKING.set(Boolean.FALSE);
+        }
+    }
+
+    private static FactionHook.Answer askHooks(Mob self, LivingEntity other, boolean hostile) {
+        for (FactionHook h : FACTION_HOOKS) {
+            FactionHook.Answer a = hostile ? h.hostility(self, other) : h.alliance(self, other);
+            if (a != null && a != FactionHook.Answer.PASS) return a;
+        }
+        FactionHook b = baseFactions;
+        if (b == null) return FactionHook.Answer.PASS;
+        FactionHook.Answer a = hostile ? b.hostility(self, other) : b.alliance(self, other);
+        return a == null ? FactionHook.Answer.PASS : a;
     }
 
     /** Adds shot code for {@code fundamentum:ranged_ammo}; shooters are asked newest first. */

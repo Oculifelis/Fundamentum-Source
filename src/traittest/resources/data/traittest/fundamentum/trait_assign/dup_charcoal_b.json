@@ -1,0 +1,5 @@
+{
+  "items": "minecraft:charcoal",
+  "remove": "traittest:t_dup#second",
+  "priority": 1
+}

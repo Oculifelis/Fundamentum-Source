@@ -1,0 +1,17 @@
+{
+  "colour": "#A0D0A0",
+  "tiers": [
+    [
+      {
+        "type": "iframe_cut",
+        "ticks": 14
+      }
+    ],
+    [
+      {
+        "type": "iframe_cut",
+        "ticks": 10
+      }
+    ]
+  ]
+}

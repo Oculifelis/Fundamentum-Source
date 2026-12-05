@@ -8,6 +8,7 @@
     "#fundamentum:element/arcane": {"aura": "#fundamentum:element/arcane", "strength": 1, "duration": 100, "max_stacks": 2},
     "minecraft:magic": {"aura": "#fundamentum:element/arcane", "strength": 1, "duration": 100, "max_stacks": 2},
     "minecraft:indirect_magic": {"aura": "#fundamentum:element/arcane", "strength": 1, "duration": 100, "max_stacks": 2},
+    "#fundamentum:element/prismatic": {"aura": "#fundamentum:element/prismatic", "strength": 1, "duration": 100, "max_stacks": 2},
     "#fundamentum:element/shadow": {"aura": "#fundamentum:element/shadow", "strength": 1, "duration": 160, "decay": 0.1, "max_stacks": 3}
   }
 }

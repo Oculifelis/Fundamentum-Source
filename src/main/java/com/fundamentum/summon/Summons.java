@@ -146,6 +146,10 @@ public final class Summons {
         if (e instanceof Player p) {
             return p.getUUID();
         }
+        UUID rider = com.fundamentum.mount.Mounts.ownerId(e);
+        if (rider != null) {
+            return rider;
+        }
         try {
             return isMinion(e) ? UUID.fromString(e.getPersistentData().getStringOr(OWNER, "")) : null;
         } catch (IllegalArgumentException ex) {
@@ -177,11 +181,14 @@ public final class Summons {
         }
         Map<Item, Integer> wanted = new HashMap<>();
         Map<Item, Def> defs = new HashMap<>();
+        Map<Item, ItemStack> stacks = new HashMap<>();
+        int extra = (int) player.getAttributeValue(StatAttributes.SUMMON_COUNT);
         for (ItemStack stack : Slots.allEquipped(player, Slots.SUMMON)) {
             Def def = def(stack);
             if (def != null) {
-                wanted.merge(stack.getItem(), def.count(), Integer::sum);
+                wanted.merge(stack.getItem(), def.count() + extra, Integer::sum);
                 defs.put(stack.getItem(), def);
+                stacks.putIfAbsent(stack.getItem(), stack);
             }
         }
         Party party = PARTIES.computeIfAbsent(player.getUUID(), k -> new Party());
@@ -213,7 +220,7 @@ public final class Summons {
             if (list.size() < count && (next == null || now >= next)) {
                 party.nextSpawn.remove(item);
                 while (list.size() < count) {
-                    Mob mob = spawn(player, defs.get(item));
+                    Mob mob = spawn(player, defs.get(item), stacks.get(item));
                     if (mob == null) {
                         break;
                     }
@@ -225,7 +232,7 @@ public final class Summons {
         party.minions.forEach((item, list) -> list.forEach(mob -> keep(player, mob, defs.get(item), target)));
     }
 
-    private static @Nullable Mob spawn(ServerPlayer player, Def def) {
+    private static @Nullable Mob spawn(ServerPlayer player, Def def, ItemStack stack) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(def.entity()).orElse(null);
         ServerLevel level = player.level();
         Entity entity = type == null ? null : type.create(level, EntitySpawnReason.MOB_SUMMONED);
@@ -258,7 +265,7 @@ public final class Summons {
         if (mob instanceof PathfinderMob pathfinder && pathfinder.getAttribute(Attributes.ATTACK_DAMAGE) != null && !attacks(mob)) {
             mob.goalSelector.addGoal(1, new MeleeAttackGoal(pathfinder, 1.2, true));
         }
-        if (FEvents.post(new Events.SummonCreated(mob, player))) {
+        if (FEvents.post(new Events.SummonCreated(mob, player, stack))) {
             mob.discard();
             return null;
         }
@@ -374,10 +381,16 @@ public final class Summons {
                 e.setCanceled(true);
                 return;
             }
-            ServerPlayer owner = owner(attacker);
+            // A summoned mount's hits count as its rider's summon (2.1.0): the bonus applies, and the kill is the rider's.
+            Entity direct = e.getSource().getDirectEntity();
+            ServerPlayer rider = com.fundamentum.mount.Mounts.owner(direct != null && com.fundamentum.mount.Mounts.isSummoned(direct) ? direct : attacker);
+            ServerPlayer owner = rider != null ? rider : owner(attacker);
             if (owner != null) {
                 float amount = WhipTags.minionHit(owner.getUUID(), e.getEntity(), e.getAmount(), owner.getRandom());
                 e.setAmount((float) (amount * owner.getAttributeValue(StatAttributes.SUMMON_DAMAGE)));
+                if (rider != null) {
+                    e.getEntity().setLastHurtByPlayer(rider, 100);
+                }
             }
         });
         NeoForge.EVENT_BUS.addListener((LivingChangeTargetEvent e) -> {

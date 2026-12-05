@@ -261,7 +261,22 @@ public final class MobGoalSelfTest {
         MobGoals.setFactions(null);
         check(!faction.canContinueToUse(), "the target is dropped once the rule says friend");
         faction.stop();
-        check(MobGoals.factions() == FactionHook.DEFAULT, "setFactions(null) puts the default back");
+        check(!MobGoals.factions().hostile(zombie, pig), "setFactions(null) removes the added hooks");
+        // a hook that calls back into the combined rule must not loop
+        MobGoals.setFactions(new FactionHook() {
+            @Override
+            public boolean hostile(Mob self, LivingEntity other) {
+                return MobGoals.factions().hostile(self, other);
+            }
+        });
+        boolean reentrant;
+        try {
+            reentrant = !MobGoals.factions().hostile(zombie, pig);
+        } catch (StackOverflowError e) {
+            reentrant = false;
+        }
+        check(reentrant, "a hook that calls back into the faction rule gets no opinion instead of looping");
+        MobGoals.setFactions(null);
 
         // call allies
         Mob ally = spawn(level, "minecraft:zombie", 0, 4);

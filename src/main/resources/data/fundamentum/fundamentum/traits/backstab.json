@@ -1,0 +1,23 @@
+{
+  "colour": "#8070A0",
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 1.0,
+        "conditions": {
+          "type": "from_behind"
+        }
+      }
+    ],
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 2.0,
+        "conditions": {
+          "type": "from_behind"
+        }
+      }
+    ]
+  ]
+}

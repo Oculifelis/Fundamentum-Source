@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:iron_sword",
+  "traits": {
+    "traittest:t_pierce": 1
+  }
+}

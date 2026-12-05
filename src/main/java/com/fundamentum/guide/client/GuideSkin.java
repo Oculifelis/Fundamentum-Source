@@ -4,8 +4,8 @@ import com.fundamentum.guide.GuideTheme;
 import com.fundamentum.port.FId;
 
 /**
- * Draws a {@link GuideTheme}'s shapes as plain fills and tiled textures: the panel (flat, a container bevel, or tiled
- * block textures), the boxes behind text, item slots, scroll bars and arrows, plus the extras (gradient, animated
+ * Draws a {@link GuideTheme}'s shapes as plain fills and tiled textures: the panel (flat, a container bevel, tiled
+ * block textures, or a framed plate), the boxes behind text, item slots, scroll bars and arrows, plus the extras (gradient, animated
  * rainbow edge, beaded edge, ribbon). The same file on every version.
  */
 public final class GuideSkin {
@@ -38,6 +38,7 @@ public final class GuideSkin {
         switch (t.style()) {
             case BEVEL -> frame(p, t.panel().fill(), t.panel(), x, y, w, h);
             case TEXTURED -> textured(p, t, x, y, w, h);
+            case PLATE -> plate(p, t, x, y, w, h);
             default -> {
                 if (t.gradientTop() != 0 || t.gradientBottom() != 0) {
                     for (int i = 0; i < h; i += 2) rect(p, x, y + i, w, Math.min(2, h - i), mix(t.gradientTop(), t.gradientBottom(), i / (float) Math.max(1, h - 1)));
@@ -50,6 +51,39 @@ public final class GuideSkin {
         if (t.rainbow() > 0) rainbow(p, t, x, y, w, h, millis);
         if (t.beads() != 0) beads(p, t.beads(), x, y, w, h);
         if (t.ribbon() != 0) ribbon(p, t.ribbon(), x + w - 28, y);
+    }
+
+    /**
+     * A theme as one small square chip for the picker: the outer ring in its trim (bevel light, edge tiles, the plate's
+     * frame corner), the middle in its panel fill or tiles, and its frame colour round the edge, black when it has none.
+     */
+    public static void chip(GuidePaint p, GuideTheme t, int x, int y, int s) {
+        int in = s - 4;
+        rect(p, x, y, s, s, t.backdrop() | 0xFF000000);
+        GuideTheme.Texture tx = t.texture();
+        GuideTheme.Plate pl = t.plate();
+        if (t.style() == GuideTheme.Style.BEVEL) {
+            rect(p, x, y, s, s, t.panel().light());
+            rect(p, x + 2, y + 2, in, in, t.panel().fill());
+        } else if (t.style() == GuideTheme.Style.TEXTURED && tx != null) {
+            tile(p, tx.border() != null ? tx.border() : tx.background(), tx.size(), x, y, s, s);
+            rect(p, x, y, s, s, tx.borderTint());
+            tile(p, tx.background(), tx.size(), x + 2, y + 2, in, in);
+            rect(p, x + 2, y + 2, in, in, tx.tint());
+        } else if (t.style() == GuideTheme.Style.PLATE && pl != null) {
+            p.texture(pl.texture(), x, y, 0, 0, s, s, pl.width(), pl.height());
+            int mu = Math.max(0, Math.min(pl.width() - in, pl.width() / 2 - in / 2));
+            int mv = Math.max(0, Math.min(pl.height() - in, pl.height() / 2 - in / 2));
+            p.texture(pl.texture(), x + 2, y + 2, mu, mv, in, in, pl.width(), pl.height());
+            if (pl.tint() != 0) rect(p, x, y, s, s, pl.tint());
+        } else if (t.gradientTop() != 0 || t.gradientBottom() != 0) {
+            rect(p, x, y, s, s, t.gradientTop());
+            rect(p, x + 2, y + 2, in, in, mix(t.gradientTop(), t.gradientBottom(), 0.5F));
+        } else {
+            rect(p, x, y, s, s, t.colours().fill());
+        }
+        int frame = t.colours().frame();
+        outline(p, x, y, s, s, (frame >>> 24) == 0 ? 0xFF000000 : frame | 0xFF000000);
     }
 
     private static void textured(GuidePaint p, GuideTheme t, int x, int y, int w, int h) {
@@ -66,6 +100,47 @@ public final class GuideSkin {
         rect(p, x + b, y + b, w - 2 * b, h - 2 * b, tx.tint());
         if (b > 0) outline(p, x + b - 1, y + b - 1, w - 2 * b + 2, h - 2 * b + 2, 0x60000000);
         outline(p, x, y, w, h, t.colours().frame());
+    }
+
+    /**
+     * A framed picture cut nine ways over the box: corners as they are, edges and middle repeated at the picture's own
+     * pixel size, never stretched. A box smaller than two frames shows the outer part of each corner.
+     */
+    public static void plate(GuidePaint p, GuideTheme t, int x, int y, int w, int h) {
+        GuideTheme.Plate pl = t.plate();
+        if (pl == null) {
+            rect(p, x, y, w, h, t.colours().fill());
+            outline(p, x, y, w, h, t.colours().frame());
+            return;
+        }
+        int src = pl.border();
+        int b = Math.min(src, Math.min(w, h) / 2);
+        int tw = pl.width();
+        int th = pl.height();
+        int mw = tw - 2 * src;
+        int mh = th - 2 * src;
+        int iw = w - 2 * b;
+        int ih = h - 2 * b;
+        piece(p, pl, 0, 0, b, b, x, y, b, b);
+        piece(p, pl, tw - b, 0, b, b, x + w - b, y, b, b);
+        piece(p, pl, 0, th - b, b, b, x, y + h - b, b, b);
+        piece(p, pl, tw - b, th - b, b, b, x + w - b, y + h - b, b, b);
+        piece(p, pl, src, 0, mw, b, x + b, y, iw, b);
+        piece(p, pl, src, th - b, mw, b, x + b, y + h - b, iw, b);
+        piece(p, pl, 0, src, b, mh, x, y + b, b, ih);
+        piece(p, pl, tw - b, src, b, mh, x + w - b, y + b, b, ih);
+        piece(p, pl, src, src, mw, mh, x + b, y + b, iw, ih);
+        if (pl.tint() != 0) rect(p, x, y, w, h, pl.tint());
+    }
+
+    /** Repeats the plate's {@code sw} x {@code sh} piece at u, v over a box. */
+    private static void piece(GuidePaint p, GuideTheme.Plate pl, int u, int v, int sw, int sh, int x, int y, int w, int h) {
+        if (sw <= 0 || sh <= 0 || w <= 0 || h <= 0) return;
+        for (int dy = 0; dy < h; dy += sh) {
+            for (int dx = 0; dx < w; dx += sw) {
+                p.texture(pl.texture(), x + dx, y + dy, u, v, Math.min(sw, w - dx), Math.min(sh, h - dy), pl.width(), pl.height());
+            }
+        }
     }
 
     /** Tiles a texture over a box at its own pixel size (GUI textures clamp, so edge tiles are cut short). */
@@ -129,7 +204,7 @@ public final class GuideSkin {
         rect(p, x + w - 2, y + h - 2, 1, 1, f.outline());
     }
 
-    /** Whether this theme draws boxes behind its parts (bevel and textured) rather than hairlines (flat). */
+    /** Whether this theme draws boxes behind its parts (bevel, textured and plate) rather than hairlines (flat). */
     public static boolean boxed(GuideTheme t) {
         return t.style() != GuideTheme.Style.FLAT;
     }
@@ -140,6 +215,10 @@ public final class GuideSkin {
             case BEVEL -> well(p, t, x, y, w, h, t.well().fill());
             case TEXTURED -> {
                 rect(p, x, y, w, h, t.texture() == null ? t.well().fill() : t.texture().well());
+                outline(p, x, y, w, h, t.wellLine());
+            }
+            case PLATE -> {
+                rect(p, x, y, w, h, t.plate() == null ? t.well().fill() : t.plate().well());
                 outline(p, x, y, w, h, t.wellLine());
             }
             default -> { }

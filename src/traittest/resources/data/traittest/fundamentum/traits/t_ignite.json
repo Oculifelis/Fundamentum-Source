@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "ignite",
+        "seconds": 4
+      }
+    ]
+  ]
+}

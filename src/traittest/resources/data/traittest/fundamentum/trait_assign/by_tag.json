@@ -1,0 +1,6 @@
+{
+  "items": "#traittest:tagged_items",
+  "traits": {
+    "traittest:t_tagged": 1
+  }
+}

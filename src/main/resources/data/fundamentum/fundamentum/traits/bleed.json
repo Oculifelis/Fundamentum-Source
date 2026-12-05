@@ -1,0 +1,30 @@
+{
+  "colour": "#B02020",
+  "tiers": [
+    [
+      {
+        "type": "apply_effect",
+        "effect": "fundamentum:bleed",
+        "duration": 100,
+        "chance": 0.25
+      }
+    ],
+    [
+      {
+        "type": "apply_effect",
+        "effect": "fundamentum:bleed",
+        "duration": 100,
+        "chance": 0.5
+      }
+    ],
+    [
+      {
+        "type": "apply_effect",
+        "effect": "fundamentum:bleed",
+        "duration": 100,
+        "chance": 0.5,
+        "amplifier": 1
+      }
+    ]
+  ]
+}
