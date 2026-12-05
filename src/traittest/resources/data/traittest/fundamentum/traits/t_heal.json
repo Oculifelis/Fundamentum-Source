@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "heal_on_hit",
+        "amount": 3
+      }
+    ]
+  ]
+}

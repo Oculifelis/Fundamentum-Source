@@ -63,6 +63,10 @@ public record AttributeBonus(Holder<Attribute> attribute, double amount, Op oper
      * names ({@code minecraft:armor}) are accepted too, so the same data works on every version.
      */
     public static @Nullable Holder<Attribute> lookup(ResourceLocation id) {
+        String alias = ALIASES.get(id.toString());
+        if (alias != null) {
+            id = new ResourceLocation(alias);
+        }
         Optional<? extends Holder<Attribute>> found = BuiltInRegistries.ATTRIBUTE.getHolder(ResourceKey.create(Registries.ATTRIBUTE, id));
         if (found.isEmpty() && "minecraft".equals(id.getNamespace()) && id.getPath().indexOf('.') < 0) {
             for (String group : GROUPS) {
@@ -76,6 +80,10 @@ public record AttributeBonus(Holder<Attribute> attribute, double amount, Op oper
     }
 
     private static final String[] GROUPS = {"generic.", "player.", "zombie."};
+    /** Newer vanilla attributes that Forge 1.20.1 has under its own ids. */
+    private static final java.util.Map<String, String> ALIASES = java.util.Map.of(
+        "minecraft:entity_interaction_range", "forge:entity_reach",
+        "minecraft:block_interaction_range", "forge:block_reach");
 
     /** A list of bonuses, or one bonus object, or nothing. */
     public static List<AttributeBonus> parseList(JsonElement json) {

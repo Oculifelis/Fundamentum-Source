@@ -1,0 +1,7 @@
+{
+  "items": "minecraft:charcoal",
+  "traits": {
+    "traittest:t_dup": 1,
+    "traittest:t_dup#second": 2
+  }
+}

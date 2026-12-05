@@ -1,0 +1,19 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:parrying_daggers",
+    "#spartan_weaponry_unofficial:parrying_daggers"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 2.5,
+  "traits": {
+    "fundamentum:short": 1,
+    "fundamentum:parry": 2
+  }
+}

@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.world.item.ItemStack;
 
 /** {@link GuidePaint} on this version's GUI drawing. Client only, per version. */
@@ -13,6 +14,13 @@ final class GuideGfx implements GuidePaint {
 
     GuideGfx(GuiGraphics g) {
         this.g = g;
+    }
+
+    private FId fontId;
+
+    @Override
+    public void font(FId font) {
+        this.fontId = font;
     }
 
     @Override
@@ -27,7 +35,11 @@ final class GuideGfx implements GuidePaint {
 
     @Override
     public void text(Component text, int x, int y, int argb, boolean shadow) {
-        this.g.drawString(font(), text, x, y, argb, shadow);
+        this.g.drawString(font(), styled(text), x, y, argb, shadow);
+    }
+
+    private Component styled(Component text) {
+        return this.fontId == null ? text : text.copy().withStyle(Style.EMPTY.withFont(this.fontId.vanilla()));
     }
 
     @Override
@@ -38,6 +50,15 @@ final class GuideGfx implements GuidePaint {
     @Override
     public void texture(FId texture, int x, int y, int w, int h, int texW, int texH) {
         this.g.blit(texture.vanilla(), x, y, 0, 0, w, h, texW, texH);
+    }
+
+    @Override
+    public void texture(FId texture, int x, int y, int u, int v, int w, int h, int texW, int texH) {
+        // plates may be see-through
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        this.g.blit(texture.vanilla(), x, y, u, v, w, h, texW, texH);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     @Override

@@ -94,6 +94,7 @@ public final class ElementSelfTest {
             MOBS.put(25, spawn(level, EntityType.PIG, 25));
             MOBS.put(27, spawn(level, EntityType.SHEEP, 27));
             MOBS.put(29, spawn(level, EntityType.PIG, 29));
+            MOBS.put(31, spawn(level, EntityType.PIG, 31));
             MOBS.put(30, spawn(level, EntityType.ZOMBIE, 30));
             return;
         }
@@ -169,6 +170,11 @@ public final class ElementSelfTest {
         report("shatter: an explosion on ice turns into magic x1.5 (2 -> 3)", near(taken, 3), "took " + taken);
         report("the converted hit left the magic (arcane) aura", ElementAuras.find(frozen, ElementRef.parse("#fundamentum:element/arcane")) != null,
             describe(frozen));
+
+        LivingEntity prism = mob(31);
+        hit(level, prism, SharedDamage.PRISMATIC, 1);
+        report("fundamentum:prismatic is in #fundamentum:element/prismatic and leaves that aura",
+            ElementAuras.find(prism, ElementRef.parse("#fundamentum:element/prismatic")) != null, describe(prism));
 
         LivingEntity a = mob(0);
         LivingEntity b = mob(1);

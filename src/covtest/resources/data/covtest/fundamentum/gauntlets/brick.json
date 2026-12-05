@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:brick",
+  "combo_length": 2,
+  "combo_window": 60,
+  "punch_rate": 100,
+  "finisher": {"damage_multiplier": 3.0, "effect": "minecraft:slowness", "effect_duration": 80, "effect_amplifier": 1, "knockback": 0}
+}

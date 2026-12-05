@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:carrot",
+  "traits": {
+    "traittest:c_crit": 1
+  }
+}

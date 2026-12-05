@@ -1,0 +1,23 @@
+{
+  "colour": "#C0A060",
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 0.5,
+        "conditions": {
+          "type": "mounted"
+        }
+      }
+    ],
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 1.0,
+        "conditions": {
+          "type": "mounted"
+        }
+      }
+    ]
+  ]
+}

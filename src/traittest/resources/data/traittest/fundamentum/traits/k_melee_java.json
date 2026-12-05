@@ -1,0 +1,11 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "traittest:java_fx",
+        "amount": 4,
+        "weapon_kind": "melee"
+      }
+    ]
+  ]
+}

@@ -176,7 +176,9 @@ final class WhipSelfTest {
             player = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("5a3b0f2e-9c41-4d7e-a6b2-0f1e2d3c4b5a"), "whiptest"));
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Whips.EXAMPLE_WHIP.get()));
             index = 0;
-            tick = 0;
+            // Twenty ticks before the first case: in a new world the forced chunk is not entity-ticking yet, and the first
+            // swing's cord found no creature to hit.
+            tick = -20;
             // A floor, as in play (1.22.3): the swing's follow-through comes down onto it. Floating, the cord fell
             // past where a real floor stops it.
             for (int x = -5; x <= 5; x++) {

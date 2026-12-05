@@ -1,0 +1,8 @@
+{
+  "items": "minecraft:name_tag",
+  "hide_tooltip": true,
+  "traits": {
+    "traittest:t_args": 1,
+    "traittest:t_nonum": 2
+  }
+}

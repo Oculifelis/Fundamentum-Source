@@ -1,0 +1,25 @@
+{
+  "colour": "#E0A0E0",
+  "tiers": [
+    [
+      {
+        "type": "crit_chance",
+        "chance": 0.1
+      },
+      {
+        "type": "crit_damage",
+        "amount": 0.25
+      }
+    ],
+    [
+      {
+        "type": "crit_chance",
+        "chance": 0.2
+      },
+      {
+        "type": "crit_damage",
+        "amount": 0.5
+      }
+    ]
+  ]
+}

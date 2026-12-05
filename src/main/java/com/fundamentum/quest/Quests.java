@@ -126,6 +126,10 @@ public final class Quests {
         initialised = true;
         FLife.jsonData(FId.of("fundamentum", "quests"), "fundamentum/quests", Quests::load);
         FLife.serverTick(Quests::tick);
+        FLife.serverStopped(s -> {
+            OFFERS.clear();
+            WAS_NIGHT.clear();
+        });
         MinecraftForge.EVENT_BUS.addListener(Quests::onDeath);
         MinecraftForge.EVENT_BUS.addListener(Quests::onBreak);
         MinecraftForge.EVENT_BUS.addListener(Quests::onPlace);

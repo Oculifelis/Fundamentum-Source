@@ -1,0 +1,19 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:spears",
+    "#spartan_weaponry_unofficial:spears"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.4,
+  "traits": {
+    "fundamentum:reach": 1,
+    "fundamentum:piercing": 1
+  }
+}

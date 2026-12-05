@@ -94,7 +94,7 @@ public final class FlailsClient {
         }
         Shown s = SHOWN.get(player.getId());
         if (s == null || !s.item.equals(item) || s.spec != spec) {
-            s = new Shown(item, spec, new FlailSim(spec, Flails.vec(Whips.hand(player, 1.0F))));
+            s = new Shown(item, spec, new FlailSim(spec, Flails.vec(Flails.grip(player, 1.0F, spec))));
             SHOWN.put(player.getId(), s);
         }
         return s;
@@ -121,7 +121,7 @@ public final class FlailsClient {
             Shown s = shown(p, item);
             if (s != null) {
                 s.before = copy(s.sim.points);
-                s.sim.step(Flails.vec(Whips.hand(p, 1.0F)), Flails.vec(p.getLookAngle()), Whips.solids(level));
+                s.sim.step(Flails.vec(Flails.grip(p, 1.0F, s.spec)), Flails.vec(p.getLookAngle()), Whips.solids(level));
             }
         }
         SHOWN.keySet().removeIf(id -> !(level.getEntity(id) instanceof Player));
@@ -173,7 +173,7 @@ public final class FlailsClient {
                 || player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson() && s.sim.mode == FlailSim.Mode.IDLE) {
                 return;
             }
-            Vec3 hand = Whips.hand(player, pt);
+            Vec3 hand = Flails.grip(player, pt, s.spec);
             for (int h = 0; h < s.sim.points.length; h++) {
                 int n = s.sim.points[h].length;
                 Vec3[] p = new Vec3[n];

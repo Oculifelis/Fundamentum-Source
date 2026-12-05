@@ -32,6 +32,7 @@
   },
   "page": {
     "text": "#1E1E22",
+    "heading": "#1E1E22",
     "muted": "#5E5E66",
     "code": "#8A5A00",
     "rule": [

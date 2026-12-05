@@ -1,0 +1,21 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:cestusae",
+    "#spartanweaponry:cestus",
+    "#spartan_weaponry_unofficial:cestusae",
+    "#spartan_weaponry_unofficial:cestus"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 3.0,
+  "traits": {
+    "fundamentum:short": 2,
+    "fundamentum:concussive": 1
+  }
+}
