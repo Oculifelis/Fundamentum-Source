@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:snowball",
+  "traits": {
+    "traittest:r_any": 1
+  }
+}

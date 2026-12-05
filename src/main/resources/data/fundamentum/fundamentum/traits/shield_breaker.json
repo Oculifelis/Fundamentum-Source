@@ -1,0 +1,23 @@
+{
+  "colour": "#D09050",
+  "tiers": [
+    [
+      {
+        "type": "shield_disable",
+        "seconds": 1.6
+      }
+    ],
+    [
+      {
+        "type": "shield_disable",
+        "seconds": 3.2
+      }
+    ],
+    [
+      {
+        "type": "shield_disable",
+        "seconds": 5.0
+      }
+    ]
+  ]
+}

@@ -364,7 +364,7 @@ public final class SystemsSelfTest {
 
     private static void shieldHits(ServerLevel level) {
         for (LivingEntity e : List.of(defender, cancelDefender, changeDefender)) {
-            e.setInvulnerableTime(0);
+            com.fundamentum.port.FVanilla.clearHurtCooldown(e);
             e.hurtServer(level, level.damageSources().mobAttack(attacker), 4);
         }
         ShieldBlockEvent.Post plain = POSTS.get(defender);

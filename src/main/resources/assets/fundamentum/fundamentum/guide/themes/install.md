@@ -10,7 +10,7 @@ A theme is one `.json` file. Put it in this folder inside the game folder, and m
 
 `config/fundamentum/guide_themes/`
 
-Then reload resources with `F3+T`, or restart the game. The new theme shows in the theme picker under its `name`, or under the file name when it has none.
+Then reload resources with `F3+T`, or restart the game. The new theme shows in the theme picker under its `name`, or under the file name when it has none. A variant shows as a small colour chip on its parent's preview.
 
 ---
 

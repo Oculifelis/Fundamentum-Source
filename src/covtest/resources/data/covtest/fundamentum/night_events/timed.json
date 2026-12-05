@@ -1,0 +1,12 @@
+{
+  "chance": 0.25,
+  "priority": 2,
+  "duration": 200,
+  "with_moon": false,
+  "min_day": 3,
+  "cooldown": 2,
+  "requires": ["covtest:a"],
+  "excludes": ["covtest:b"],
+  "title": "event.covtest.timed",
+  "covtest_field": 7
+}

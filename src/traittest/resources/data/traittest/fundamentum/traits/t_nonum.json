@@ -1,0 +1,17 @@
+{
+  "show_numeral": false,
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 1
+      }
+    ],
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 2
+      }
+    ]
+  ]
+}

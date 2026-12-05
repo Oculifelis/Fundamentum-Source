@@ -1,0 +1,9 @@
+{
+  "items": "minecraft:dirt",
+  "attributes": [
+    {
+      "stat": "fundamentum:x",
+      "amount": 1
+    }
+  ]
+}

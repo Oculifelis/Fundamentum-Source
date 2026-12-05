@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:crossbow",
+  "traits": {
+    "traittest:c_ranged": 1
+  }
+}

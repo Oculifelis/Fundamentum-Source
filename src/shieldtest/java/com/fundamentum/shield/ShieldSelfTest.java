@@ -135,12 +135,12 @@ public final class ShieldSelfTest {
             hit(level, late, lateAttacker, 6);
             DamageSource fire = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
                 .getOrThrow(ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("fundamentum", "fire"))), emberAttacker);
-            ember.setInvulnerableTime(0);
-            emberControl.setInvulnerableTime(0);
+            com.fundamentum.port.FVanilla.clearHurtCooldown(ember);
+            com.fundamentum.port.FVanilla.clearHurtCooldown(emberControl);
             ember.hurtServer(level, fire, 8);
             emberControl.hurtServer(level, fire, 8);
         } else if (t == 62) {
-            blocker.setInvulnerableTime(0);
+            com.fundamentum.port.FVanilla.clearHurtCooldown(blocker);
             backHealth = blocker.getHealth();
             hit(level, blocker, back, 6);
         } else if (t == 70) {
@@ -197,7 +197,7 @@ public final class ShieldSelfTest {
     }
 
     private static void hit(ServerLevel level, LivingEntity target, LivingEntity attacker, float amount) {
-        target.setInvulnerableTime(0);
+        com.fundamentum.port.FVanilla.clearHurtCooldown(target);
         target.hurtServer(level, level.damageSources().mobAttack(attacker), amount);
     }
 

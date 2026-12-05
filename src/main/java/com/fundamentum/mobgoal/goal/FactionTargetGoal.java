@@ -1,5 +1,8 @@
 package com.fundamentum.mobgoal.goal;
 
+import com.fundamentum.port.FMobs;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import com.fundamentum.mobgoal.GoalParams;
 import com.fundamentum.mobgoal.MobGoals;
 import java.util.EnumSet;
@@ -33,7 +36,8 @@ public final class FactionTargetGoal extends Goal {
         LivingEntity best = null;
         double bestD = Double.MAX_VALUE;
         for (LivingEntity e : mob.level().getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(range),
-            e -> e != mob && GoalUtil.valid(e) && MobGoals.factions().hostile(mob, e))) {
+            e -> e != mob && GoalUtil.valid(e) && mob.canAttack(e) && e.canBeSeenAsEnemy()
+                && MobGoals.factions().hostile(mob, e))) {
             if (sight && !mob.getSensing().hasLineOfSight(e)) continue;
             double d = mob.distanceToSqr(e);
             if (d < bestD && d <= range * range) {
@@ -61,11 +65,18 @@ public final class FactionTargetGoal extends Goal {
     @Override
     public void start() {
         mob.setTarget(found);
+        if (FMobs.brainDriven(mob) && mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)) {
+            mob.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, found);
+        }
     }
 
     @Override
     public void stop() {
         if (mob.getTarget() == found) mob.setTarget(null);
+        if (FMobs.brainDriven(mob) && mob.getBrain().checkMemory(MemoryModuleType.ATTACK_TARGET, MemoryStatus.REGISTERED)
+            && mob.getBrain().getMemory(MemoryModuleType.ATTACK_TARGET).orElse(null) == found) {
+            mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
+        }
         found = null;
     }
 }

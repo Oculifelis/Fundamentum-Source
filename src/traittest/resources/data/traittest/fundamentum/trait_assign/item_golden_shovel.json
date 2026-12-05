@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:golden_shovel",
+  "traits": {
+    "traittest:c_chance1": 1
+  }
+}

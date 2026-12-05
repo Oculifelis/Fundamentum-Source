@@ -1,0 +1,44 @@
+{
+  "parent": "bracket",
+  "name": "Solarized Dark",
+  "colors": {
+    "fill": "#69002B36",
+    "frame": "#00000000",
+    "rule": "#60B58900",
+    "title": "#B58900",
+    "muted": "#657B83",
+    "text": "#93A1A1",
+    "strong": "#CB4B16",
+    "soft": "#839496",
+    "mod": "#839496",
+    "nav": "#268BD2"
+  },
+  "well": {
+    "fill": "#50001E26",
+    "light": "#50001E26",
+    "shadow": "#50001E26",
+    "line": "#00000000"
+  },
+  "page": {
+    "text": "#93A1A1",
+    "heading": "#B58900",
+    "code": "#2AA198",
+    "muted": "#657B83",
+    "rule": [
+      "#60000000",
+      "#1AFFFFFF"
+    ],
+    "shadow": true
+  },
+  "slot": {
+    "fill": "#50001E26",
+    "edge": "#B58900"
+  },
+  "plate": {
+    "texture": "fundamentum:textures/gui/guide_plates/bracket_solarized_dark.png",
+    "width": 67,
+    "height": 23,
+    "border": 7,
+    "well": "#50001E26"
+  }
+}

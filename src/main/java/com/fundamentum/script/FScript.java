@@ -208,4 +208,19 @@ public final class FScript {
     public static boolean staggered(LivingEntity entity) { return Poise.staggered(entity); }
 
     public static boolean stagger(LivingEntity target, Entity from, int ticks) { return Poise.stagger(target, from, ticks); }
+
+    // ---- weapon traits ----
+
+    /**
+     * Registers a trait effect type run by a script: {@code Fundamentum.traitEffect("mypack:shock", (hit, params) => ...)}.
+     * Trait files then use it as {@code {"type": "mypack:shock", ...}}; see TraitScript.
+     */
+    public static void traitEffect(String id, com.fundamentum.trait.TraitScript script) { com.fundamentum.trait.TraitScript.register(id, script); }
+
+    /** The traits on a stack, as id to tier. */
+    public static java.util.Map<String, Integer> traits(net.minecraft.world.item.ItemStack stack) {
+        java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        com.fundamentum.trait.Traits.traits(stack).forEach((k, v) -> out.put(k.toString(), v));
+        return out;
+    }
 }

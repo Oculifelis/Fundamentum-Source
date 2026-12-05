@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:netherite_sword",
+  "traits": {
+    "traittest:t_critd": 1
+  }
+}

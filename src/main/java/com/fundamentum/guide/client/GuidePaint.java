@@ -13,10 +13,23 @@ public interface GuidePaint {
 
     void text(Component text, int x, int y, int argb, boolean shadow);
 
+    /** The font later text is drawn in, a font resource id; null for the normal font. A theme may name one. */
+    default void font(FId font) { }
+
     void item(ItemStack stack, int x, int y);
 
     /** Draws the top-left {@code w} x {@code h} pixels of a {@code texW} x {@code texH} texture at x, y. */
     void texture(FId texture, int x, int y, int w, int h, int texW, int texH);
+
+    /**
+     * Draws the {@code w} x {@code h} pixels at u, v of a {@code texW} x {@code texH} texture at x, y. The default clips
+     * the whole texture to the box; the guide's own painter draws just the piece.
+     */
+    default void texture(FId texture, int x, int y, int u, int v, int w, int h, int texW, int texH) {
+        scissor(x, y, x + w, y + h);
+        texture(texture, x - u, y - v, texW, texH, texW, texH);
+        endScissor();
+    }
 
     void scissor(int x0, int y0, int x1, int y1);
 
