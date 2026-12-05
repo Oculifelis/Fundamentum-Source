@@ -1,0 +1,16 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 2
+      }
+    ],
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 4
+      }
+    ]
+  ]
+}

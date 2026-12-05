@@ -1,0 +1,6 @@
+{
+  "classes": ["net.minecraft.world.item.FishingRodItem"],
+  "traits": {
+    "traittest:t_nonum": 1
+  }
+}

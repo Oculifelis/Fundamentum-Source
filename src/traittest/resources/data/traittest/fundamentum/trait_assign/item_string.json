@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:string",
+  "traits": {
+    "traittest:t_iframe": 1
+  }
+}

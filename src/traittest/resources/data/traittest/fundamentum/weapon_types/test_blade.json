@@ -1,0 +1,14 @@
+{
+  "items": "#traittest:test_blades",
+  "attack_damage": 9,
+  "attack_speed": 2.0,
+  "attributes": [
+    {
+      "attribute": "minecraft:entity_interaction_range",
+      "amount": 1
+    }
+  ],
+  "traits": {
+    "traittest:t_pierce": 1
+  }
+}

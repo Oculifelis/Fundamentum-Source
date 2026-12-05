@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:golden_axe",
+  "traits": {
+    "traittest:t_sweep": 1
+  }
+}

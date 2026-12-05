@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "armour_pierce",
+        "amount": 0.5
+      }
+    ]
+  ]
+}

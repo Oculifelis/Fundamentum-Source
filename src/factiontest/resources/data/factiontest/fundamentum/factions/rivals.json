@@ -1,0 +1,8 @@
+{
+  "name": "Rivals",
+  "members": ["minecraft:drowned"],
+  "relations": {
+    "factiontest:lantern": { "type": "enemy", "requires": [ { "type": "factiontest:switch", "key": "war" } ] },
+    "factiontest:raiders": { "type": "enemy", "requires": [ { "type": "faction_member", "faction": "factiontest:lantern" } ] }
+  }
+}

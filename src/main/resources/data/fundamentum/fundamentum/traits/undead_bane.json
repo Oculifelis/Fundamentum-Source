@@ -1,0 +1,25 @@
+{
+  "colour": "#F0E8B0",
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 0.5,
+        "conditions": {
+          "type": "target_tag",
+          "tag": "#minecraft:undead"
+        }
+      }
+    ],
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 1.0,
+        "conditions": {
+          "type": "target_tag",
+          "tag": "#minecraft:undead"
+        }
+      }
+    ]
+  ]
+}

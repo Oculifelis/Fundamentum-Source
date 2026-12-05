@@ -1,0 +1,43 @@
+{
+  "scheme": true,
+  "name": "Carbon",
+  "backdrop": "#BF000000",
+  "colors": {
+    "fill": "#F52A2A2C",
+    "frame": "#4A4A4E",
+    "rule": "#3C3C40",
+    "title": "#E6E0D2",
+    "muted": "#8E8B84",
+    "text": "#E6E0D2",
+    "strong": "#F08A3C",
+    "soft": "#C9C1AE",
+    "mod": "#C9C1AE",
+    "nav": "#F2A65E"
+  },
+  "shadow": true,
+  "accent": {
+    "shift": 0.0,
+    "selection": 60
+  },
+  "well": {
+    "fill": "#38383C",
+    "light": "#38383C",
+    "shadow": "#5A5A5E",
+    "line": "#3C3C40"
+  },
+  "page": {
+    "text": "#E6E0D2",
+    "heading": "#F08A3C",
+    "muted": "#8E8B84",
+    "code": "#F2A65E",
+    "rule": [
+      "#3C3C40",
+      "#3C3C40"
+    ],
+    "shadow": true
+  },
+  "slot": {
+    "fill": "#38383C",
+    "edge": "#E8742A"
+  }
+}

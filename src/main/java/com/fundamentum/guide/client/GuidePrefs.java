@@ -29,10 +29,16 @@ final class GuidePrefs {
     private static final Set<String> OPEN = new LinkedHashSet<>();
     private static boolean loaded;
     private static FId theme;
+    private static FId scheme;
+    private static boolean light;
     private static boolean ownThemes = true;
     /** The list's width in GUI pixels; 0 keeps the default. */
     private static int navWidth;
     private static boolean navFolded;
+    static final int MIN_COLS = 2;
+    static final int MAX_COLS = 7;
+    /** How many themes the picker shows per row. */
+    private static int themeCols = 4;
 
     private GuidePrefs() { }
 
@@ -51,8 +57,27 @@ final class GuidePrefs {
             ids(j, "recent", RECENT);
             if (j.has("open") && j.get("open").isJsonArray()) for (JsonElement e : j.getAsJsonArray("open")) OPEN.add(e.getAsString());
             if (j.has("theme") && j.get("theme").isJsonPrimitive()) theme = FId.tryOf(j.get("theme").getAsString());
+            if (j.has("mode") && j.get("mode").isJsonPrimitive()) light = "light".equals(j.get("mode").getAsString());
+            if (theme != null && theme.namespace().equals("fundamentum")) {
+                // the old separate Dark and Light themes are now one theme each, with a mode
+                switch (theme.path()) {
+                    case "dark" -> theme = FId.of("fundamentum", "plain");
+                    case "light" -> {
+                        theme = FId.of("fundamentum", "plain");
+                        light = true;
+                    }
+                    case "bracket_dark" -> theme = FId.of("fundamentum", "bracket");
+                    case "bracket_light" -> {
+                        theme = FId.of("fundamentum", "bracket");
+                        light = true;
+                    }
+                    default -> { }
+                }
+            }
+            if (j.has("scheme") && j.get("scheme").isJsonPrimitive()) scheme = FId.tryOf(j.get("scheme").getAsString());
             if (j.has("book_themes") && j.get("book_themes").isJsonPrimitive()) ownThemes = j.get("book_themes").getAsBoolean();
             if (j.has("nav_width") && j.get("nav_width").isJsonPrimitive()) navWidth = Math.max(0, j.get("nav_width").getAsInt());
+            if (j.has("theme_columns") && j.get("theme_columns").isJsonPrimitive()) themeCols = Math.max(MIN_COLS, Math.min(MAX_COLS, j.get("theme_columns").getAsInt()));
             if (j.has("nav_folded") && j.get("nav_folded").isJsonPrimitive()) navFolded = j.get("nav_folded").getAsBoolean();
         } catch (IOException | RuntimeException e) {
             PINNED.clear();
@@ -81,9 +106,12 @@ final class GuidePrefs {
         j.add("recent", r);
         j.add("open", o);
         if (theme != null) j.addProperty("theme", theme.toString());
+        if (scheme != null) j.addProperty("scheme", scheme.toString());
+        if (light) j.addProperty("mode", "light");
         j.addProperty("book_themes", ownThemes);
         if (navWidth > 0) j.addProperty("nav_width", navWidth);
         j.addProperty("nav_folded", navFolded);
+        j.addProperty("theme_columns", themeCols);
         try {
             File f = file();
             f.getParentFile().mkdirs();
@@ -149,6 +177,30 @@ final class GuidePrefs {
         save();
     }
 
+    /** Whether the player picked the light look for themes that have both a dark and a light one. */
+    static boolean light() {
+        load();
+        return light;
+    }
+
+    static void setLight(boolean on) {
+        load();
+        light = on;
+        save();
+    }
+
+    /** The colour scheme the player laid over plain themes, or null for each theme's own colours. */
+    static FId scheme() {
+        load();
+        return scheme;
+    }
+
+    static void setScheme(FId id) {
+        load();
+        scheme = id;
+        save();
+    }
+
     /** Whether a book that names its own theme shows in it (else every book uses the player's theme). */
     static boolean ownThemes() {
         load();
@@ -178,6 +230,19 @@ final class GuidePrefs {
         if (width == navWidth && folded == navFolded) return;
         navWidth = Math.max(0, width);
         navFolded = folded;
+        save();
+    }
+
+    static int themeCols() {
+        load();
+        return themeCols;
+    }
+
+    static void setThemeCols(int cols) {
+        load();
+        cols = Math.max(MIN_COLS, Math.min(MAX_COLS, cols));
+        if (cols == themeCols) return;
+        themeCols = cols;
         save();
     }
 }

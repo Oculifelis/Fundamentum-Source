@@ -15,6 +15,8 @@ import org.lwjgl.glfw.GLFW;
 public final class Keys {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("fundamentum", "fundamentum"));
     public static final KeyMapping MOUNT = new KeyMapping("key.fundamentum.mount", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
+    /** Held and let go while riding a mount with {@link com.fundamentum.mount.RiderActions}. */
+    public static final KeyMapping MOUNT_ABILITY = new KeyMapping("key.fundamentum.mount_ability", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
     public static final KeyMapping HOOK = new KeyMapping("key.fundamentum.hook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
     /** Dodges toward the movement keys (see com.fundamentum.dodge). Left Alt by default. */
     public static final KeyMapping DODGE = new KeyMapping("key.fundamentum.dodge", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);
@@ -33,6 +35,7 @@ public final class Keys {
     public static void register(RegisterKeyMappingsEvent event) {
         event.registerCategory(CATEGORY);
         event.register(MOUNT);
+        event.register(MOUNT_ABILITY);
         event.register(HOOK);
         event.register(DODGE);
         event.register(SUMMONS);

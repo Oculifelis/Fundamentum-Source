@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:trident",
+  "traits": {
+    "traittest:c_melee": 1
+  }
+}

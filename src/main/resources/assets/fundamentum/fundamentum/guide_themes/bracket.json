@@ -1,0 +1,56 @@
+{
+  "name": "Bracket",
+  "tags": [
+    "dark",
+    "light",
+    "plate"
+  ],
+  "style": "plate",
+  "backdrop": "#A0000000",
+  "colors": {
+    "fill": "#690E0C14",
+    "frame": "#00000000",
+    "rule": "#608E4E29",
+    "title": "#FCD66E",
+    "muted": "#A8A090",
+    "text": "#F4F0E6",
+    "strong": "#FCD66E",
+    "soft": "#DCD6C8",
+    "mod": "#DCD6C8",
+    "nav": "#FCD66E"
+  },
+  "shadow": true,
+  "accent": {
+    "shift": 0.4,
+    "selection": 70
+  },
+  "well": {
+    "fill": "#50000000",
+    "light": "#50000000",
+    "shadow": "#50000000",
+    "line": "#00000000"
+  },
+  "page": {
+    "text": "#F4F0E6",
+    "heading": "#FCD66E",
+    "code": "#E8B040",
+    "muted": "#A8A090",
+    "rule": [
+      "#60000000",
+      "#1AFFFFFF"
+    ],
+    "shadow": true
+  },
+  "slot": {
+    "fill": "#50000000",
+    "edge": "#8E4E29"
+  },
+  "plate": {
+    "texture": "fundamentum:textures/gui/guide_plates/bracket.png",
+    "width": 67,
+    "height": 23,
+    "border": 7,
+    "well": "#50000000"
+  },
+  "light_variant": "bracket_light"
+}

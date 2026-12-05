@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:lead",
+  "entity": "minecraft:horse",
+  "invulnerable": false,
+  "health": 20,
+  "death_cooldown": 100,
+  "walk_on": "#minecraft:lava",
+  "climbs": true
+}

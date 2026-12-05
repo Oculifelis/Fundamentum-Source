@@ -1,0 +1,20 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:greatswords",
+    "#spartan_weaponry_unofficial:greatswords"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.0,
+  "traits": {
+    "fundamentum:sweeping": 3,
+    "fundamentum:two_handed": 2,
+    "fundamentum:reach": 1
+  }
+}

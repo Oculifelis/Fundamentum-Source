@@ -1,11 +1,11 @@
 {
+  "parent": "planks",
   "name": "Cherry",
   "tags": [
     "light",
     "textured",
     "minecraft"
   ],
-  "style": "textured",
   "backdrop": "#99000000",
   "colors": {
     "fill": "#FFFBEEF2",
@@ -32,6 +32,7 @@
   },
   "page": {
     "text": "#3A1E2A",
+    "heading": "#3A1E2A",
     "muted": "#5A2E3E",
     "code": "#8A5A00",
     "rule": [

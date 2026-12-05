@@ -1,0 +1,21 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:scythes",
+    "#spartan_weaponry_unofficial:scythes"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.0,
+  "traits": {
+    "fundamentum:reach": 1,
+    "fundamentum:sweeping": 2,
+    "fundamentum:two_handed": 1,
+    "fundamentum:bleed": 1
+  }
+}

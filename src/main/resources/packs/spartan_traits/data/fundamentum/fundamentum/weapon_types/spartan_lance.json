@@ -1,0 +1,19 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:lances",
+    "#spartan_weaponry_unofficial:lances"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.0,
+  "traits": {
+    "fundamentum:reach": 2,
+    "fundamentum:mounted_charge": 2
+  }
+}

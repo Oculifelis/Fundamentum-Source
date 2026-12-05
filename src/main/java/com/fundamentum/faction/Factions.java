@@ -53,6 +53,10 @@ import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
  * the rank's unlock ({@link FactionDef#rankUnlock}) and gives its rewards once. Member mobs treat the player by the rank's
  * attitude, member villagers price by its {@code price}, and mobs of enemy factions fight each other. Acts listed under
  * {@code actions} (kill_member, kill_enemy, trade, break_block, or any key a mod fires with {@link #act}) change rep.
+ * <p>
+ * A faction with a {@code parent} is a subfaction: its mobs, and players who joined it, count as members of the parent
+ * (and the parent's parent). A faction or relation with {@code requires} counts only while those conditions hold. They
+ * are checked with no player or mob ({@link #holds}), each time they are asked, so conditions other mods register work.
  */
 public final class Factions {
     private Factions() { }
@@ -104,7 +108,11 @@ public final class Factions {
         Codec.unboundedMap(Codec.STRING, Codec.unboundedMap(Codec.STRING, Codec.INT)), HashMap::new);
 
     private static volatile Map<FId, FactionDef> defs = Map.of();
+    private static volatile Map<FId, List<FactionDef>> lines = Map.of();
     private static volatile Map<FId, Axis> axes = Map.of();
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("Fundamentum");
+    /** Set while faction or relation conditions are checked, so a condition that asks about factions gets no loop. */
+    private static final ThreadLocal<int[]> CHECKING = ThreadLocal.withInitial(() -> new int[1]);
     private static final Map<EntityType<?>, List<FactionDef>> BY_TYPE = new ConcurrentHashMap<>();
     private static final Map<String, Double> DRIFT_CARRY = new ConcurrentHashMap<>();
     private static boolean initialised;
@@ -117,7 +125,7 @@ public final class Factions {
         FLife.serverTick(Factions::tick);
         FLife.playerLoggedIn(Factions::refresh);
         FMobs.joined(Factions::onJoin);
-        MobGoals.setFactions(new Hook(MobGoals.factions()));
+        MobGoals.setBaseFactions(new Hook());
         NeoForge.EVENT_BUS.addListener(Factions::onDeath);
         NeoForge.EVENT_BUS.addListener(Factions::onTarget);
         NeoForge.EVENT_BUS.addListener(Factions::onHurt);
@@ -132,12 +140,16 @@ public final class Factions {
     private static void load(Map<FId, List<JsonElement>> map) {
         Map<FId, FactionDef> out = new LinkedHashMap<>();
         map.forEach((id, list) -> {
-            JsonElement top = list.get(list.size() - 1);
-            if (!top.isJsonObject()) return;
-            FactionDef d = FactionDef.parse(id, top.getAsJsonObject());
+            JsonObject merged = FactionMerge.fold(list);
+            if (merged == null) return;
+            FactionDef d = FactionDef.parse(id, merged);
             if (d.enabled()) out.put(id, d);
         });
+        List<String> problems = new ArrayList<>();
+        Map<FId, List<FactionDef>> ln = FactionDef.lines(out, problems);
+        problems.forEach(m -> LOG.warn("Faction data: {}", m));
         defs = Map.copyOf(out);
+        lines = Map.copyOf(ln);
         BY_TYPE.clear();
     }
 
@@ -169,8 +181,74 @@ public final class Factions {
 
     // ---- who belongs where
 
-    /** The factions an entity belongs to by type, tag or (for villagers) profession. Players belong to none here. */
+    /**
+     * The factions an entity belongs to by type, tag or (for villagers) profession, then their parents. A faction whose
+     * {@code requires} fails is left out, and so are its parents unless the entity reaches them another way. Players
+     * belong to none here.
+     */
     public static List<FactionDef> of(Entity e) {
+        return withParents(direct(e), true);
+    }
+
+    /** As {@link #of} but counting factions whose {@code requires} fails now, since they may hold later. */
+    static List<FactionDef> ofAny(Entity e) {
+        return withParents(direct(e), false);
+    }
+
+    /** A faction and its parents, nearest first. A missing parent or a loop ends the line. */
+    public static List<FactionDef> line(FId faction) {
+        List<FactionDef> l = lines.get(faction);
+        return l == null ? List.of() : l;
+    }
+
+    /** True when the faction's {@code requires} holds now (and for a faction with none). */
+    public static boolean active(FactionDef d) {
+        return d.requires() == null || holds(d.requires());
+    }
+
+    /** One faction's relation to another, or null when there is none or its {@code requires} fails now. */
+    public static FactionDef.Relation relation(FactionDef from, FId to) {
+        FactionDef.Relation r = from.relation(to);
+        return r == null || r.requires() == null || holds(r.requires()) ? r : null;
+    }
+
+    /**
+     * Checks faction-data conditions with no player or mob, so a condition that needs a player is false here. Asked
+     * again from inside a condition, the answer is false.
+     */
+    static boolean holds(JsonElement requires) {
+        if (requires == null || requires.isJsonNull()) return true;
+        int[] depth = CHECKING.get();
+        if (depth[0] > 0) return false;
+        depth[0]++;
+        try {
+            return Conditions.all(requires, Conditions.Context.of(null));
+        } finally {
+            depth[0]--;
+        }
+    }
+
+    private static List<FactionDef> withParents(List<FactionDef> direct, boolean check) {
+        boolean plain = true;
+        for (FactionDef d : direct) {
+            if (d.parent() != null || check && d.requires() != null) {
+                plain = false;
+                break;
+            }
+        }
+        if (plain) return direct;
+        List<FactionDef> out = new ArrayList<>();
+        for (FactionDef d : direct) {
+            List<FactionDef> l = lines.get(d.id());
+            for (FactionDef a : l == null ? List.of(d) : l) {
+                if (check && !active(a)) break;
+                if (!out.contains(a)) out.add(a);
+            }
+        }
+        return out;
+    }
+
+    private static List<FactionDef> direct(Entity e) {
         if (e == null || e instanceof ServerPlayer) return List.of();
         List<FactionDef> byType = BY_TYPE.computeIfAbsent(e.getType(), Factions::forType);
         if (!(e instanceof Villager v)) return byType;
@@ -266,7 +344,7 @@ public final class Factions {
         setRep(player, faction, rep(player, faction) + delta);
         for (Map.Entry<FId, FactionDef.Relation> e : d.relations().entrySet()) {
             FactionDef.Relation r = e.getValue();
-            if (r.spill() == 0 || !defs.containsKey(e.getKey())) continue;
+            if (r.spill() == 0 || !defs.containsKey(e.getKey()) || r.requires() != null && !holds(r.requires())) continue;
             int pass = (int) Math.round(delta * r.spill() * (r.enemy() ? -1 : 1));
             if (pass != 0) setRep(player, e.getKey(), rep(player, e.getKey()) + pass);
         }
@@ -330,7 +408,7 @@ public final class Factions {
                 act(p, d, "kill_member");
             } else {
                 for (FactionDef v : victim) {
-                    FactionDef.Relation r = d.relation(v.id());
+                    FactionDef.Relation r = relation(d, v.id());
                     if (r != null && r.enemy()) {
                         act(p, d, "kill_enemy");
                         break;
@@ -366,7 +444,21 @@ public final class Factions {
 
     // ---- membership
 
+    /** True when the player joined this faction or one of its subfactions. */
     public static boolean member(ServerPlayer player, FId faction) {
+        for (String s : PLAYER.get(player).member()) {
+            if (s.equals(faction.toString())) return true;
+            FId f = FId.tryOf(s);
+            if (f == null) continue;
+            for (FactionDef a : line(f)) {
+                if (a.id().equals(faction)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when the player joined this very faction (not only a subfaction of it). */
+    public static boolean joined(ServerPlayer player, FId faction) {
         return PLAYER.get(player).member().contains(faction.toString());
     }
 
@@ -385,7 +477,7 @@ public final class Factions {
         if (d == null) return "unknown faction";
         FactionDef.Membership m = d.membership();
         if (!m.joinable()) return "not joinable";
-        if (member(player, faction)) return "already a member";
+        if (joined(player, faction)) return "already a member";
         if (m.minRank() != null) {
             FactionDef.Rank need = d.rank(m.minRank());
             if (need != null && rep(player, faction) < need.min()) return "rank too low";
@@ -411,7 +503,7 @@ public final class Factions {
     }
 
     public static boolean leave(ServerPlayer player, FId faction) {
-        if (!member(player, faction)) return false;
+        if (!joined(player, faction)) return false;
         FactionDef d = defs.get(faction);
         PLAYER.update(player, s -> s.withMember(faction.toString(), false));
         FEvents.post(new Events.FactionLeft(player, faction));
@@ -463,7 +555,7 @@ public final class Factions {
                     if (!enemy) return true;
                     continue;
                 }
-                FactionDef.Relation r = x.relation(y.id());
+                FactionDef.Relation r = relation(x, y.id());
                 if (r != null && (enemy ? r.enemy() : r.ally())) return true;
             }
         }
@@ -474,38 +566,32 @@ public final class Factions {
      * Faction data decides for any mob that belongs to a faction. Between two mobs with none (players belong to none
      * here), the hook that was set before keeps deciding, so a plain pack of one mob type still counts as allies.
      */
+    /** The data factions' rule, under every hook other mods add. No opinion when neither mob is in a faction. */
     private static final class Hook implements FactionHook {
-        private final FactionHook prev;
-
-        Hook(FactionHook prev) {
-            this.prev = prev;
-        }
-
         private static boolean unaffiliated(Mob self, LivingEntity other) {
             return of(self).isEmpty() && of(other).isEmpty();
         }
 
         @Override
-        public boolean hostile(Mob self, LivingEntity other) {
-            if (unaffiliated(self, other)) return prev.hostile(self, other);
-            if (other instanceof ServerPlayer p) return !p.isCreative() && !p.isSpectator() && FactionDef.HOSTILE.equals(attitude(self, p));
-            return kind(self, other, true);
+        public Answer hostility(Mob self, LivingEntity other) {
+            if (unaffiliated(self, other)) return Answer.PASS;
+            if (other instanceof ServerPlayer p) return Answer.of(!p.isCreative() && !p.isSpectator() && FactionDef.HOSTILE.equals(attitude(self, p)));
+            return Answer.of(kind(self, other, true));
         }
 
         @Override
-        public boolean allied(Mob self, LivingEntity other) {
-            if (unaffiliated(self, other)) return prev.allied(self, other);
+        public Answer alliance(Mob self, LivingEntity other) {
+            if (unaffiliated(self, other)) return Answer.PASS;
             if (other instanceof ServerPlayer p) {
                 String a = attitude(self, p);
-                return FactionDef.FRIENDLY.equals(a) || FactionDef.DEFEND.equals(a);
+                return Answer.of(FactionDef.FRIENDLY.equals(a) || FactionDef.DEFEND.equals(a));
             }
-            return kind(self, other, false);
+            return Answer.of(kind(self, other, false));
         }
     }
 
     private static void onJoin(Mob mob) {
-        if (FMobs.brainDriven(mob)) return;
-        for (FactionDef d : of(mob)) {
+        for (FactionDef d : ofAny(mob)) {
             boolean fights = !d.relations().isEmpty();
             for (FactionDef.Rank r : d.ranks()) fights |= FactionDef.HOSTILE.equals(r.attitude());
             if (fights) {
