@@ -1,0 +1,9 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "traittest:late_fx"
+      }
+    ]
+  ]
+}

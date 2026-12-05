@@ -14,6 +14,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 public final class Keys {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("fundamentum", "fundamentum"));
     public static final KeyMapping MOUNT = new KeyMapping("key.fundamentum.mount", InputConstants.KEY_V, CATEGORY);
+    /** Used by mounts that have an ability (see com.fundamentum.mount.RiderActions). G by default. */
+    public static final KeyMapping MOUNT_ABILITY = new KeyMapping("key.fundamentum.mount_ability", InputConstants.KEY_G, CATEGORY);
     public static final KeyMapping HOOK = new KeyMapping("key.fundamentum.hook", InputConstants.KEY_H, CATEGORY);
     /** Dodges toward the movement keys (see com.fundamentum.dodge). Left Alt by default. */
     public static final KeyMapping DODGE = new KeyMapping("key.fundamentum.dodge", InputConstants.KEY_LALT, CATEGORY);
@@ -32,6 +34,7 @@ public final class Keys {
     public static void register(RegisterKeyMappingsEvent event) {
         event.registerCategory(CATEGORY);
         event.register(MOUNT);
+        event.register(MOUNT_ABILITY);
         event.register(HOOK);
         event.register(DODGE);
         event.register(SUMMONS);

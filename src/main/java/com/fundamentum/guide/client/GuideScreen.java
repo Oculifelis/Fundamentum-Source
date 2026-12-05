@@ -10,8 +10,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.components.EditBox;
@@ -127,7 +129,7 @@ public final class GuideScreen extends Screen {
     protected void init() {
         Guides.Library lib = Guides.library();
         Predicate<FId> unlocked = unlocked();
-        this.theme = lib.themeFor(this.view.book(), GuidePrefs.theme(), GuidePrefs.ownThemes());
+        this.theme = lib.themeFor(this.view.book(), GuidePrefs.theme(), GuidePrefs.ownThemes(), GuidePrefs.scheme(), GuidePrefs.light());
         Guides.Book openBook = this.view.book() == null ? null : lib.books().get(this.view.book());
         this.accent = this.theme.accent(openBook != null ? openBook.accent() : Guides.accentFor("fundamentum"));
 
@@ -138,7 +140,7 @@ public final class GuideScreen extends Screen {
         this.tw = this.folded ? 0 : navWidth(this.navWant);
         this.tx = this.px + 8;
         this.ty = this.py + 44;
-        this.th = this.py + this.ph - 18 - this.ty;
+        this.th = this.py + this.ph - 20 - this.ty;
         this.cx = this.folded ? this.px + 20 : this.tx + this.tw + 16;
         this.cw = this.px + this.pw - 8 - this.cx;
 
@@ -150,6 +152,8 @@ public final class GuideScreen extends Screen {
                 if (!GuidePrefs.isOpen(key, false)) GuidePrefs.toggle(key, false);
             }
             if (this.view.book() != null && !GuidePrefs.isOpen(bookKey(this.view.book()), false)) GuidePrefs.toggle(bookKey(this.view.book()), false);
+            Guides.Book shownBook = this.view.book() == null ? null : lib.books().get(this.view.book());
+            if (shownBook != null && !shownBook.group().isEmpty() && !GuidePrefs.isOpen("#group:" + shownBook.group(), true)) GuidePrefs.toggle("#group:" + shownBook.group(), true);
         }
         boolean arrived = this.view != this.shownFor;
         this.shownFor = this.view;
@@ -180,7 +184,7 @@ public final class GuideScreen extends Screen {
             addRenderableWidget(this.search);
         }
 
-        this.canvas = new GuideCanvas(this.cx, this.py + 52, this.cw, this.py + this.ph - 20 - (this.py + 52), this.theme, this::link);
+        this.canvas = new GuideCanvas(this.cx, this.py + 52, this.cw, this.py + this.ph - 22 - (this.py + 52), this.theme, this::link);
         this.canvas.setContent(content(lib, unlocked, this.canvas.contentWidth()));
         addRenderableWidget(this.canvas);
     }
@@ -193,7 +197,7 @@ public final class GuideScreen extends Screen {
 
     /** Where the divider between the list and the page sits. */
     private int divider() {
-        return this.folded ? this.px + 10 : this.tx + this.tw + 6;
+        return this.folded ? this.px + 10 : this.tx + this.tw + 8;
     }
 
     /** Lays the screen out again for a new list width, keeping the page where it was scrolled to. */
@@ -276,23 +280,44 @@ public final class GuideScreen extends Screen {
         List<GuidePage> recent = shown(lib, unlocked, GuidePrefs.recent());
         recent.removeIf(p -> p.id().equals(this.view.page()));
         section(out, lib, unlocked, "#recent", Component.translatableWithFallback("guide.fundamentum.recent", "Recent").getString(), recent, RECENT_SHOWN);
+        Set<String> grouped = new HashSet<>();
         for (Guides.Book b : books) {
-            List<Guides.Chapter> chapters = Guides.chapters(lib, b.namespace(), unlocked);
-            int n = 0;
-            for (Guides.Chapter ch : chapters) n += Guides.pages(lib, ch.id(), unlocked).size();
-            boolean open = GuidePrefs.isOpen(bookKey(b.namespace()), false);
-            int acc = accentOf(b, b.namespace());
-            out.add(new Row(Kind.MOD, b.title(), new View(b.namespace(), null), bookKey(b.namespace()), open, 0, "", n, acc, ""));
-            if (!open) continue;
-            for (Guides.Chapter ch : chapters) {
-                List<GuidePage> ps = Guides.pages(lib, ch.id(), unlocked);
-                boolean chOpen = GuidePrefs.isOpen(ch.id().toString(), false);
-                out.add(new Row(Kind.CHAPTER, ch.title(), null, ch.id().toString(), chOpen, 1, "", ps.size(), acc, ""));
-                if (!chOpen) continue;
-                for (GuidePage p : ps) out.add(new Row(Kind.PAGE, p.title(), pageView(p), null, true, 2, "", 0, acc, ""));
+            if (b.group().isEmpty()) {
+                bookRows(out, lib, unlocked, b, 0);
+                continue;
             }
+            if (!grouped.add(b.group())) continue;
+            List<Guides.Book> members = new ArrayList<>();
+            int n = 0;
+            for (Guides.Book m : books) {
+                if (!m.group().equals(b.group())) continue;
+                members.add(m);
+                for (Guides.Chapter ch : Guides.chapters(lib, m.namespace(), unlocked)) n += Guides.pages(lib, ch.id(), unlocked).size();
+            }
+            String key = "#group:" + b.group();
+            boolean open = GuidePrefs.isOpen(key, true);
+            out.add(new Row(Kind.SECTION, b.group(), null, key, open, 0, "", n, this.theme.colours().muted(), ""));
+            if (open) for (Guides.Book m : members) bookRows(out, lib, unlocked, m, 1);
         }
         return out;
+    }
+
+    /** One book's row, then its chapters and their pages when open; {@code base} is how deep the book sits (1 under a group). */
+    private void bookRows(List<Row> out, Guides.Library lib, Predicate<FId> unlocked, Guides.Book b, int base) {
+        List<Guides.Chapter> chapters = Guides.chapters(lib, b.namespace(), unlocked);
+        int n = 0;
+        for (Guides.Chapter ch : chapters) n += Guides.pages(lib, ch.id(), unlocked).size();
+        boolean open = GuidePrefs.isOpen(bookKey(b.namespace()), false);
+        int acc = accentOf(b, b.namespace());
+        out.add(new Row(Kind.MOD, b.title(), new View(b.namespace(), null), bookKey(b.namespace()), open, base, "", n, acc, ""));
+        if (!open) return;
+        for (Guides.Chapter ch : chapters) {
+            List<GuidePage> ps = Guides.pages(lib, ch.id(), unlocked);
+            boolean chOpen = GuidePrefs.isOpen(ch.id().toString(), false);
+            out.add(new Row(Kind.CHAPTER, ch.title(), null, ch.id().toString(), chOpen, base + 1, "", ps.size(), acc, ""));
+            if (!chOpen) continue;
+            for (GuidePage p : ps) out.add(new Row(Kind.PAGE, p.title(), pageView(p), null, true, base + 2, "", 0, acc, ""));
+        }
     }
 
     private int accentOf(Guides.Book b, String ns) {
@@ -588,12 +613,13 @@ public final class GuideScreen extends Screen {
         @Override
         public void paint(GuidePaint p, int mx, int my) {
             GuideTheme t = theme;
+            p.font(t.font());
             GuideTheme.Colours c = t.colours();
             boolean sh = t.shadow();
             Guides.Library lib = Guides.library();
             GuideSkin.rect(p, 0, 0, width, height, t.backdrop());
             GuideSkin.background(p, t, px, py, pw, ph, System.currentTimeMillis());
-            int foot = py + ph - 14;
+            int foot = py + ph - 16;
 
             // the areas behind the text: boxes on bevel and textured themes, hairlines on flat ones
             if (GuideSkin.boxed(t)) {
@@ -708,12 +734,12 @@ public final class GuideScreen extends Screen {
                         colour = r.open() ? c.text() : c.mod();
                     }
                     case CHAPTER -> colour = r.open() ? c.text() : c.soft();
-                    case SECTION -> colour = c.muted();
+                    case SECTION -> colour = r.open() ? c.text() : c.mod();
                     default -> colour = c.soft();
                 }
                 if (sel) colour = c.strong();
                 Component label = Component.literal(fit(r.label(), right - lx - sideW - 2));
-                if (sel || r.kind() == Kind.MOD) label = label.copy().withStyle(ChatFormatting.BOLD);
+                if (sel || r.kind() == Kind.MOD || r.kind() == Kind.SECTION) label = label.copy().withStyle(ChatFormatting.BOLD);
                 p.text(label, lx, y + 3, colour, sh);
                 if (!side.isEmpty()) {
                     String s = fit(side, Math.max(20, (right - lx) / 2));
@@ -727,19 +753,23 @@ public final class GuideScreen extends Screen {
             }
         }
 
-        /** The divider's grab strip, the line it lights while hovered or dragged, and the fold tab in its middle. */
+        /**
+         * The divider sits in the middle of the gap between the list and the page. At rest only the theme's own rule
+         * and a faint chevron show; the tab box and the accent line appear when the pointer is near or it is dragged.
+         */
         private void paintDivider(GuidePaint p, int mx, int my, int foot, GuideTheme.Colours c) {
             int x = divider();
             int top = py + 24, bottom = foot - 2;
             int mid = tabMid();
             boolean overTab = overTab(mx, my);
             boolean overBar = !overTab && overDivider(mx, my);
+            boolean near = overTab || overBar || dragging || nearDivider(mx, my);
             if (overBar || dragging) {
                 GuideSkin.rect(p, x, top, 1, bottom - top, accent);
                 p.resizeCursor();
             }
-            GuideSkin.rect(p, x - 3, mid - 8, 7, 17, GuideSkin.alpha(c.muted(), overTab ? 0x50 : 0x1C));
-            int col = overTab ? accent : c.muted();
+            if (near) GuideSkin.rect(p, x - 4, mid - 8, 8, 17, GuideSkin.alpha(c.muted(), overTab ? 0x50 : 0x1C));
+            int col = overTab ? accent : near ? c.muted() : GuideSkin.alpha(c.muted(), 0x48);
             for (int i = 0; i < 3; i++) {
                 int ax = folded ? x - 1 + i : x + 1 - i;
                 GuideSkin.rect(p, ax, mid - 2 + i, 1, 1, col);
@@ -748,15 +778,19 @@ public final class GuideScreen extends Screen {
         }
 
         private int tabMid() {
-            return (py + 24 + py + ph - 16) / 2;
+            return (py + 24 + py + ph - 18) / 2;
+        }
+
+        private boolean nearDivider(double mx, double my) {
+            return in(mx, my, divider() - 14, py + 24, 28, ph - 42);
         }
 
         private boolean overTab(double mx, double my) {
-            return in(mx, my, divider() - 3, tabMid() - 8, 7, 17);
+            return in(mx, my, divider() - 4, tabMid() - 8, 8, 17);
         }
 
         private boolean overDivider(double mx, double my) {
-            return in(mx, my, divider() - 3, py + 24, 7, ph - 40);
+            return in(mx, my, divider() - 4, py + 24, 8, ph - 42);
         }
 
         private void word(GuidePaint p, String s, int x, int y, int mx, int my, int colour, boolean sh) {
@@ -804,7 +838,7 @@ public final class GuideScreen extends Screen {
                 togglePin();
                 return true;
             }
-            int fy = py + ph - 11;
+            int fy = py + ph - 13;
             if (this.backW > 0 && in(mx, my, this.backX - 2, fy - 2, this.backW + 4, 12)) {
                 back();
                 return true;
@@ -832,7 +866,7 @@ public final class GuideScreen extends Screen {
         public boolean over(double mx, double my) {
             return in(mx, my, tx, ty, tw, th) || overDivider(mx, my) || in(mx, my, this.themeX - 2, py + 6, this.themeW + 4, 12)
                 || (this.pinW > 0 && in(mx, my, this.pinX - 2, py + 26, this.pinW + 4, 12))
-                || in(mx, my, px, py + ph - 14, pw, 14);
+                || in(mx, my, px, py + ph - 16, pw, 16);
         }
 
         @Override
@@ -845,7 +879,7 @@ public final class GuideScreen extends Screen {
         @Override
         public void drag(double mx, double my) {
             if (!dragging) return;
-            int w = (int) Math.round(mx - grab) - 6 - tx;
+            int w = (int) Math.round(mx - grab) - 8 - tx;
             boolean fold = w < NAV_MIN - 40;
             int want = fold ? navWant : navWidth(w);
             if (fold == folded && (fold || want == tw)) return;

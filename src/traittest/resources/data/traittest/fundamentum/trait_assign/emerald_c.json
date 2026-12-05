@@ -1,0 +1,7 @@
+{
+  "items": "minecraft:emerald",
+  "traits": {
+    "traittest:t_bonus": 2
+  },
+  "priority": 3
+}

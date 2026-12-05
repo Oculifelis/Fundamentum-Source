@@ -4,6 +4,7 @@ import com.fundamentum.enchant.FEnchantments;
 import com.fundamentum.enchant.WeaponHook;
 
 import com.fundamentum.compat.BetterCombat;
+import com.fundamentum.compat.MeleeDriver;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
 import com.fundamentum.flail.Flails;
@@ -375,9 +376,9 @@ public final class Scythes {
         }
     }
 
-    /** Without Better Combat: a second left click soon after the first is the backswing, a sweep across the arc. */
+    /** When no combat mod plays the left click: a second left click soon after the first is the backswing, a sweep across the arc. */
     private static void attack(AttackEntityEvent event) {
-        if (BetterCombat.drivesLeftClick(BETTER_COMBAT) || !(event.getEntity() instanceof ServerPlayer player)) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || !MeleeDriver.fallback(player.getMainHandItem())) {
             return;
         }
         ItemStack stack = player.getMainHandItem();
@@ -411,7 +412,7 @@ public final class Scythes {
                 n++;
             }
         }
-        player.swing(InteractionHand.OFF_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+        player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
         ServerLevel level = player.level();
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F, 0.8F);
         Vec3 c = player.getEyePosition().add(player.getLookAngle().scale(1.5));

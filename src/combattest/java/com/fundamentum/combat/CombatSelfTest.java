@@ -142,7 +142,7 @@ public final class CombatSelfTest {
         check(b.getHealth() == hp, "a parried hit does no damage");
         check(parries == p0 + 1 && !Parry.isOpen(b), "parry fires shield_blocked (parried) and closes");
         check(Poise.staggered(a), "the attacker is staggered by the parry");
-        b.setInvulnerableTime(0);
+        com.fundamentum.port.FVanilla.clearHurtCooldown(b);
         FVanilla.hurt(b, level.damageSources().mobAttack(a), 4);
         check(b.getHealth() < hp, "the next hit lands");
 

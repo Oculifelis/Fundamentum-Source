@@ -1,0 +1,6 @@
+{
+  "classes": "net.minecraft.world.item.ProjectileWeaponItem",
+  "traits": {
+    "traittest:k_ranged": 1
+  }
+}

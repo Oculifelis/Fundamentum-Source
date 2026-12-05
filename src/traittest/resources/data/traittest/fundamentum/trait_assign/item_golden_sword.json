@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:golden_sword",
+  "traits": {
+    "traittest:t_bonus": 2
+  }
+}

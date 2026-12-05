@@ -53,6 +53,21 @@ public final class FactionSelfTest {
     private static boolean block;
     private static int rankEvents;
     private static int ticks;
+    private static int ranAt;
+    private static java.util.concurrent.CompletableFuture<Void> reload;
+    /** pack.mcmeta for the second test pack, the same format as this tree's own packs. */
+    private static final String PACK_META = "{\"pack\": {\"description\": \"factiontest extra\", \"min_format\": [121, 0], \"max_format\": [121, 0]}}";
+    private static final FId SHARED = FId.of("factiontest", "shared");
+    private static final FId WIPED = FId.of("factiontest", "wiped");
+    private static final FId SQUIRE = FId.of("factiontest", "squire");
+    private static final FId BOSS = FId.of("factiontest", "boss/lantern");
+    private static final FId RIVALS = FId.of("factiontest", "rivals");
+    private static final FId LOOP_A = FId.of("factiontest", "loop_a");
+    private static final FId LOOP_B = FId.of("factiontest", "loop_b");
+    private static final FId ORPHAN = FId.of("factiontest", "orphan");
+    /** Keys the factiontest:switch condition reads; registered only after the data loaded. */
+    private static final java.util.Set<String> SWITCHES = new java.util.HashSet<>();
+    private static boolean switchSawPlayer;
 
     public static void init() {
         if (System.getProperty("fundamentum.factiontest") == null) return;
@@ -75,12 +90,21 @@ public final class FactionSelfTest {
         ticks++;
         if (ticks == 5) server.overworld().setChunkForced(0, 0, true);
         try {
-            if (ticks == 40) run(server);
+            if (ticks == 20) reload = TwoPacks.start(server, PACK_META);
+            if (ranAt == 0 && ticks >= 40 && reload != null && reload.isDone()) {
+                ranAt = ticks;
+                check(!reload.isCompletedExceptionally(), "the second test pack reloads");
+                run(server);
+            }
+            if (ranAt == 0 && ticks >= 400) {
+                ranAt = ticks;
+                check(false, "the second test pack never finished reloading");
+            }
         } catch (Throwable t) {
             LOG.error("FACTIONTEST threw", t);
             check(false, "threw " + t);
         }
-        if (ticks != 60) return;
+        if (ranAt == 0 || ticks != ranAt + 20) return;
         LINES.add(failed ? "RESULT FAIL" : "RESULT PASS");
         LOG.info("FACTIONTEST RESULT {}", failed ? "FAIL" : "PASS");
         try {
@@ -108,6 +132,61 @@ public final class FactionSelfTest {
         return m;
     }
 
+    private static void subfactions(ServerLevel level, ServerPlayer p) {
+        Conditions.register("factiontest:switch", (j, c) -> {
+            if (c.player() != null) switchSawPlayer = true;
+            return SWITCHES.contains(j.get("key").getAsString());
+        });
+        FactionDef squire = Factions.get(SQUIRE);
+        FactionDef boss = Factions.get(BOSS);
+        check(squire != null && LANTERN.equals(squire.parent()) && boss != null && boss.requires() != null
+            && Factions.get(RIVALS) != null && Factions.get(RIVALS).relation(LANTERN).requires() != null, "parent and requires parse");
+        check(Factions.line(BOSS).stream().map(FactionDef::id).toList().equals(List.of(BOSS, SQUIRE, LANTERN)), "a faction's line runs up through its parents");
+        check(Factions.line(LOOP_A).size() == 2 && Factions.line(LOOP_B).size() == 2, "a parent loop is cut");
+        check(Factions.line(ORPHAN).size() == 1, "a missing parent ends the line");
+
+        Mob vindicator = spawn(level, EntityTypes.VINDICATOR, -3);
+        Mob pillager = spawn(level, EntityTypes.PILLAGER, 3);
+        Mob husk = spawn(level, EntityTypes.HUSK, -5);
+        Mob stray = spawn(level, EntityTypes.STRAY, 5);
+        Mob drowned = spawn(level, EntityTypes.DROWNED, -1);
+        Mob mule = spawn(level, EntityTypes.MULE, 1);
+        Mob donkey = spawn(level, EntityTypes.DONKEY, 2);
+        check(Factions.isMember(husk, SQUIRE) && Factions.isMember(husk, LANTERN) && !Factions.isMember(vindicator, SQUIRE),
+            "a subfaction's mob counts as a member of the parent, not the other way");
+        check(MobGoals.factions().allied(husk, vindicator) && MobGoals.factions().allied(vindicator, husk), "a subfaction's mob is allied with the parent's mobs");
+        check(MobGoals.factions().hostile(husk, pillager) && MobGoals.factions().hostile(pillager, husk), "a subfaction's mob shares the parent's enemies");
+        check(Factions.attitude(husk, p).equals(Factions.attitude(vindicator, p)), "a subfaction's mob treats the player by the parent's rank");
+        check(Factions.isMember(mule, LOOP_A) && Factions.isMember(mule, LOOP_B), "a parent loop still loads");
+        check(Factions.isMember(donkey, ORPHAN), "a faction with a missing parent still has its members");
+
+        SWITCHES.clear();
+        check(Factions.of(stray).isEmpty() && !Factions.isMember(stray, BOSS) && !Factions.isMember(stray, LANTERN),
+            "a faction whose requires fails has no members and passes none to its parents");
+        check(stray.targetSelector.getAvailableGoals().stream().anyMatch(g -> g.getGoal() instanceof FactionTargetGoal),
+            "a mob of a switched-off faction still gets the target goal");
+        check(!MobGoals.factions().allied(stray, vindicator), "a switched-off faction's mob is not allied with the parent's mobs");
+        SWITCHES.add("boss");
+        check(Factions.isMember(stray, BOSS) && Factions.isMember(stray, SQUIRE) && Factions.isMember(stray, LANTERN),
+            "a condition registered after the data loaded turns the faction on, with its parents");
+        check(MobGoals.factions().allied(stray, vindicator), "then its mob is allied with the parent's mobs");
+
+        check(!MobGoals.factions().hostile(drowned, vindicator), "a relation whose requires fails counts as absent");
+        SWITCHES.add("war");
+        check(MobGoals.factions().hostile(drowned, vindicator) && MobGoals.factions().hostile(drowned, husk),
+            "the relation counts once its requires holds, also against subfaction mobs");
+        check(!switchSawPlayer, "faction and relation conditions are checked with no player");
+
+        check(Factions.join(p, SQUIRE) == null, "the player joins a subfaction");
+        check(Factions.member(p, SQUIRE) && Factions.member(p, LANTERN) && !Factions.joined(p, LANTERN)
+            && Factions.memberships(p).equals(List.of(SQUIRE)), "a subfaction member counts as a member of the parent");
+        check(cond("{\"type\":\"faction_member\",\"faction\":\"factiontest:lantern\"}", p), "faction_member sees the parent");
+        check(!MobGoals.factions().hostile(drowned, pillager), "a relation that needs a player never holds between mobs");
+        check(!Factions.leave(p, LANTERN) && Factions.leave(p, SQUIRE) && !Factions.member(p, LANTERN), "only the joined faction is left");
+        SWITCHES.clear();
+        for (Mob m : List.of(vindicator, pillager, husk, stray, drowned, mule, donkey)) m.discard();
+    }
+
     private static boolean cond(String json, ServerPlayer p) {
         return Conditions.test(JsonParser.parseString(json), p);
     }
@@ -130,6 +209,20 @@ public final class FactionSelfTest {
         check(lantern != null && lantern.ranks().size() == 4 && lantern.color() == 0xE0B040, "ranks and colour parse");
         check(Factions.PLAYER.saved() && Factions.PLAYER.copiesOnDeath(), "faction state is saved and kept through death");
         check(server.getCommands().getDispatcher().getRoot().getChild("fundamentum").getChild("faction") != null, "the faction command is registered");
+
+        // two packs, one faction id
+        FactionDef shared = Factions.get(SHARED);
+        check(shared != null && shared.members().contains("minecraft:witch") && shared.members().contains("minecraft:evoker"),
+            "members from both packs add up (" + (shared == null ? null : shared.members()) + ")");
+        check(shared != null && shared.relations().containsKey(RAIDERS) && shared.relations().containsKey(LANTERN),
+            "relations from both packs add up");
+        check(shared != null && shared.color() == 0x222222 && "Shared Base".equals(shared.name()),
+            "the top pack wins the colour, the lower pack's name stays");
+        check(shared != null && shared.ranks().size() == 3 && shared.ranks().stream().anyMatch(r -> "b".equals(r.id()) && r.price() == 0.5),
+            "ranks merge by id and the top pack's rank wins");
+        FactionDef wiped = Factions.get(WIPED);
+        check(wiped != null && wiped.members().equals(List.of("minecraft:ravager")) && !"Wiped Base".equals(wiped.name()),
+            "\"replace\": true drops the lower copy");
 
         // rep, ranks, spill, rewards
         check(Factions.rep(p, LANTERN) == 0 && "neutral".equals(Factions.rank(p, LANTERN).id()), "rep starts at 0 (neutral)");
@@ -174,6 +267,31 @@ public final class FactionSelfTest {
             "a faction member and a mob with no faction are not allies");
         cowA.discard();
         cowB.discard();
+        // hooks stack over the data factions
+        com.fundamentum.mobgoal.FactionHook peace = new com.fundamentum.mobgoal.FactionHook() {
+            @Override
+            public Answer hostility(Mob self, net.minecraft.world.entity.LivingEntity other) {
+                return self.getType() == EntityTypes.VINDICATOR && other.getType() == EntityTypes.PILLAGER ? Answer.NO : Answer.PASS;
+            }
+        };
+        Mob cowC = spawn(level, EntityTypes.COW, 5);
+        com.fundamentum.mobgoal.FactionHook oldStyle = new com.fundamentum.mobgoal.FactionHook() {
+            @Override
+            public boolean hostile(Mob self, net.minecraft.world.entity.LivingEntity other) {
+                return other == cowC;
+            }
+        };
+        MobGoals.addFactions(peace);
+        MobGoals.setFactions(oldStyle);
+        check(!MobGoals.factions().hostile(vindicator, pillager) && MobGoals.factions().hostile(pillager, vindicator),
+            "an added hook's NO beats the data factions, and its PASS leaves them");
+        check(MobGoals.factions().hostile(vindicator, cowC), "an old-style hook still adds foes");
+        check(MobGoals.factions().allied(vindicator, vindicator), "an old-style hook's false does not hide the hooks below");
+        MobGoals.removeFactions(peace);
+        MobGoals.setFactions(null);
+        check(MobGoals.factions().hostile(vindicator, pillager) && !MobGoals.factions().hostile(vindicator, cowC),
+            "removing the hooks leaves the data factions as they were");
+        cowC.discard();
         Factions.setRep(p, LANTERN, -500);
         check(MobGoals.factions().hostile(vindicator, p), "at hated, members are hostile to the player");
         Factions.setRep(p, LANTERN, 150);
@@ -231,6 +349,9 @@ public final class FactionSelfTest {
         Factions.setRep(p, LANTERN, -50);
         Factions.drift(p);
         check(Factions.rep(p, LANTERN) == 0, "drift stops at the rest value (" + Factions.rep(p, LANTERN) + ")");
+
+        // subfactions and conditions on factions and relations
+        subfactions(level, p);
 
         // saving
         Factions.State s = Factions.PLAYER.get(p);

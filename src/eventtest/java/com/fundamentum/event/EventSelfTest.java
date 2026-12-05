@@ -228,7 +228,7 @@ public final class EventSelfTest {
         // the records in Events, plus fundamentum:config_changed, which Events registers for the config system
         long count = FEvents.types().stream().filter(t -> t.type().getEnclosingClass() == Events.class).count()
             + (FEvents.type(FId.of("fundamentum", "config_changed")) != null ? 1 : 0);
-        check(wrong.isEmpty() && count == 59, "Events holds its 59 event types " + (wrong.isEmpty() ? "(" + count + ")" : wrong));
+        check(wrong.isEmpty() && count == 61, "Events holds its 61 event types " + (wrong.isEmpty() ? "(" + count + ")" : wrong));
     }
 
     private static JsonObject obj(String json) {

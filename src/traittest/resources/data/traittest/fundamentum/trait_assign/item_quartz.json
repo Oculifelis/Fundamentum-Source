@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:quartz",
+  "traits": {
+    "traittest:k_melee_java": 1
+  }
+}

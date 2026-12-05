@@ -1,0 +1,44 @@
+{
+  "parent": "bracket",
+  "name": "Gruvbox",
+  "colors": {
+    "fill": "#69282828",
+    "frame": "#00000000",
+    "rule": "#60FABD2F",
+    "title": "#FABD2F",
+    "muted": "#A89984",
+    "text": "#EBDBB2",
+    "strong": "#FE8019",
+    "soft": "#D5C4A1",
+    "mod": "#D5C4A1",
+    "nav": "#8EC07C"
+  },
+  "well": {
+    "fill": "#501D2021",
+    "light": "#501D2021",
+    "shadow": "#501D2021",
+    "line": "#00000000"
+  },
+  "page": {
+    "text": "#EBDBB2",
+    "heading": "#FABD2F",
+    "code": "#B8BB26",
+    "muted": "#A89984",
+    "rule": [
+      "#60000000",
+      "#1AFFFFFF"
+    ],
+    "shadow": true
+  },
+  "slot": {
+    "fill": "#501D2021",
+    "edge": "#D79921"
+  },
+  "plate": {
+    "texture": "fundamentum:textures/gui/guide_plates/bracket_gruvbox.png",
+    "width": 67,
+    "height": 23,
+    "border": 7,
+    "well": "#501D2021"
+  }
+}

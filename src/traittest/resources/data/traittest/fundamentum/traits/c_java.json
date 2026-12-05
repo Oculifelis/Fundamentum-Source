@@ -1,0 +1,13 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "traittest:java_fx",
+        "amount": 4,
+        "conditions": {
+          "type": "from_behind"
+        }
+      }
+    ]
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "crit_damage",
+        "amount": 0.5
+      }
+    ]
+  ]
+}

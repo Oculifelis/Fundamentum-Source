@@ -1,0 +1,8 @@
+{
+  "items": "minecraft:emerald",
+  "traits": {
+    "traittest:t_iframe": 1
+  },
+  "needs_mod": "no_such_mod_here",
+  "priority": 9
+}

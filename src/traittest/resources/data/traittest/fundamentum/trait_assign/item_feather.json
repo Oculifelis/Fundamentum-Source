@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:feather",
+  "traits": {
+    "traittest:t_heal": 1
+  }
+}

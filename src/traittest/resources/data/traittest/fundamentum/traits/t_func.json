@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "run_function",
+        "function": "traittest:mark"
+      }
+    ]
+  ]
+}
