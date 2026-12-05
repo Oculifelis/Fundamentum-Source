@@ -36,6 +36,8 @@ public final class Events {
         reg("boss_killed", BossKilled.class, false);
         reg("entity_tamed", EntityTamed.class, true);
         reg("summon_created", SummonCreated.class, true);
+        reg("mount_summoned", MountSummon.class, true);
+        reg("mount_dismissed", MountDismiss.class, false);
         reg("structure_generated", StructureGenerated.class, false);
         reg("structure_entered", StructureEntered.class, false);
         reg("ritual_started", RitualStarted.class, true);
@@ -87,6 +89,7 @@ public final class Events {
         reg("element_reacted", ElementReacted.class, false);
         reg("staggered", Staggered.class, true);
         reg("stamina_spent", StaminaSpent.class, true);
+        reg("signal", com.fundamentum.link.Signal.class, true);
     }
 
     private static <E extends Record> void reg(String name, Class<E> type, boolean cancellable) {
@@ -114,8 +117,28 @@ public final class Events {
     /** Cancel to refuse the taming. */
     public record EntityTamed(LivingEntity entity, ServerPlayer owner) { }
 
-    /** A summoned creature is about to join the world. Cancel to stop it. */
-    public record SummonCreated(LivingEntity summon, LivingEntity owner) { }
+    /**
+     * A summoned creature is about to join the world. Cancel to stop it. {@code stack} is the worn item that called it
+     * (2.1.0; empty for sentries and older callers).
+     */
+    public record SummonCreated(LivingEntity summon, LivingEntity owner, ItemStack stack) {
+        public SummonCreated(LivingEntity summon, LivingEntity owner) {
+            this(summon, owner, ItemStack.EMPTY);
+        }
+    }
+
+    /**
+     * A mount is about to be summoned from {@code stack}, the item in the player's mount slot (2.1.0). Posted before the
+     * creature joins the world; cancel to refuse the summon.
+     */
+    public record MountSummon(ServerPlayer player, Entity mount, com.fundamentum.mount.Mounts.Def def, ItemStack stack) { }
+
+    /**
+     * A summoned mount was put away (2.1.0). {@code reason} is {@code key}, {@code rider_off}, {@code died},
+     * {@code item_gone}, {@code rider_died}, {@code logout}, {@code dimension} or {@code other}. {@code stack} is the mount
+     * item, so a mod can store the mount's health or gear on it.
+     */
+    public record MountDismiss(ServerPlayer player, Entity mount, String reason, ItemStack stack) { }
 
     public record StructureGenerated(ServerLevel level, FId structure, BlockPos origin) { }
 

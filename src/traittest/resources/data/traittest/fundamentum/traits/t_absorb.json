@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "damage_absorb",
+        "share": 0.5
+      }
+    ]
+  ]
+}

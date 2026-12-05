@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:bone",
+  "traits": {
+    "traittest:t_effect": 1
+  }
+}

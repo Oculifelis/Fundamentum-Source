@@ -1,0 +1,11 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "attribute",
+        "attribute": "minecraft:movement_speed",
+        "amount": 0.1
+      }
+    ]
+  ]
+}

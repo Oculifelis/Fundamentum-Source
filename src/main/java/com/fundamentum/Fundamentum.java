@@ -57,6 +57,7 @@ public final class Fundamentum {
         loadTest("com.fundamentum.config.ConfigSelfTest");
         com.fundamentum.event.EventHooks.init();
         loadTest("com.fundamentum.event.EventSelfTest");
+        loadTest("com.fundamentum.link.LinkSelfTest");
         com.fundamentum.unlock.Unlocks.init();
         loadTest("com.fundamentum.unlock.UnlockSelfTest");
         com.fundamentum.stat.Stats.init();
@@ -118,6 +119,8 @@ public final class Fundamentum {
         com.fundamentum.summon.Sentries.init(modBus);
         com.fundamentum.summon.SummonToggle.init();
         loadTest("com.fundamentum.summon.SummonToggleSelfTest");
+        loadTest("com.fundamentum.mount.MountSelfTest");
+        loadTest("com.fundamentum.covtest.CovSelfTest");
         com.fundamentum.faction.Factions.init();
         loadTest("com.fundamentum.faction.FactionSelfTest");
         com.fundamentum.quest.Quests.init();
@@ -137,6 +140,8 @@ public final class Fundamentum {
         com.fundamentum.thrown.ThrownWeapons.init(modBus);
         com.fundamentum.flail.Flails.init(modBus);
         com.fundamentum.item.ItemStats.init();
+        com.fundamentum.trait.Traits.init(modBus);
+        loadTest("com.fundamentum.trait.TraitSelfTest");
         com.fundamentum.trade.Trades.init();
         Glows.init(modBus);
         container.registerConfig(ModConfig.Type.CLIENT, WhipsConfig.SPEC);

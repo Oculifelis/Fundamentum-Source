@@ -1,0 +1,21 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:quarterstaves",
+    "#spartan_weaponry_unofficial:quarterstaves"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.6,
+  "traits": {
+    "fundamentum:reach": 1,
+    "fundamentum:sweeping": 1,
+    "fundamentum:two_handed": 1,
+    "fundamentum:concussive": 1
+  }
+}

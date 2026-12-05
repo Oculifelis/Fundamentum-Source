@@ -1,0 +1,44 @@
+{
+  "parent": "bracket",
+  "name": "Hyperfuse",
+  "colors": {
+    "fill": "#692E2B33",
+    "frame": "#00000000",
+    "rule": "#605CC8C4",
+    "title": "#5CC8C4",
+    "muted": "#8A8494",
+    "text": "#DEDAE3",
+    "strong": "#B79AE0",
+    "soft": "#B3AEBB",
+    "mod": "#B3AEBB",
+    "nav": "#B79AE0"
+  },
+  "well": {
+    "fill": "#50201E24",
+    "light": "#50201E24",
+    "shadow": "#50201E24",
+    "line": "#00000000"
+  },
+  "page": {
+    "text": "#DEDAE3",
+    "heading": "#5CC8C4",
+    "code": "#8FDCD8",
+    "muted": "#8A8494",
+    "rule": [
+      "#60000000",
+      "#1AFFFFFF"
+    ],
+    "shadow": true
+  },
+  "slot": {
+    "fill": "#50201E24",
+    "edge": "#8E6BBF"
+  },
+  "plate": {
+    "texture": "fundamentum:textures/gui/guide_plates/bracket_hyperfuse.png",
+    "width": 67,
+    "height": 23,
+    "border": 7,
+    "well": "#50201E24"
+  }
+}

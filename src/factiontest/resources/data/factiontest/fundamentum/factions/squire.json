@@ -1,0 +1,6 @@
+{
+  "name": "Lantern Squires",
+  "members": ["minecraft:husk"],
+  "parent": "factiontest:lantern",
+  "membership": { "joinable": true }
+}

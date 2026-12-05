@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:golden_hoe",
+  "traits": {
+    "traittest:c_chance0": 1
+  }
+}

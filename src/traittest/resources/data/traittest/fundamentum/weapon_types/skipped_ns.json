@@ -1,0 +1,9 @@
+{
+  "items": "#traittest:test_blades",
+  "skip_namespaces": [
+    "minecraft"
+  ],
+  "traits": {
+    "traittest:t_heal": 1
+  }
+}

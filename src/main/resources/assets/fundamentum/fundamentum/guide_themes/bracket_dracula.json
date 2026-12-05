@@ -1,0 +1,44 @@
+{
+  "parent": "bracket",
+  "name": "Dracula",
+  "colors": {
+    "fill": "#69282A36",
+    "frame": "#00000000",
+    "rule": "#60BD93F9",
+    "title": "#BD93F9",
+    "muted": "#7C87B4",
+    "text": "#F8F8F2",
+    "strong": "#FF79C6",
+    "soft": "#C3C9D6",
+    "mod": "#C3C9D6",
+    "nav": "#8BE9FD"
+  },
+  "well": {
+    "fill": "#5021222C",
+    "light": "#5021222C",
+    "shadow": "#5021222C",
+    "line": "#00000000"
+  },
+  "page": {
+    "text": "#F8F8F2",
+    "heading": "#FF79C6",
+    "code": "#F1FA8C",
+    "muted": "#7C87B4",
+    "rule": [
+      "#60000000",
+      "#1AFFFFFF"
+    ],
+    "shadow": true
+  },
+  "slot": {
+    "fill": "#5021222C",
+    "edge": "#BD93F9"
+  },
+  "plate": {
+    "texture": "fundamentum:textures/gui/guide_plates/bracket_dracula.png",
+    "width": 67,
+    "height": 23,
+    "border": 7,
+    "well": "#5021222C"
+  }
+}

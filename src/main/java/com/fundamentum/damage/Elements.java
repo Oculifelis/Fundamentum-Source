@@ -23,7 +23,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Elements shared by every mod: fire, ice, water, electric, earth, air, poison, holy, shadow and arcane. A hit is of an
+ * Elements shared by every mod: fire, ice, water, electric, earth, air, poison, holy, shadow, arcane and prismatic. A hit is of an
  * element when its damage type is in the damage type tag {@code #fundamentum:element/<e>}, or the weapon that dealt it
  * (the held item, or the bow or gun that fired the projectile) is in the item tag {@code #fundamentum:element/<e>}; one
  * hit can be of several. Each element has two attributes on every creature: {@code fundamentum:<e>_damage} (base 1)
@@ -138,6 +138,7 @@ public final class Elements {
     public static final Element HOLY = builtIn("holy");
     public static final Element SHADOW = builtIn("shadow");
     public static final Element ARCANE = builtIn("arcane");
+    public static final Element PRISMATIC = builtIn("prismatic");
     /**
      * Soul fire (1.25.6): a variant of {@link #FIRE}. Every soul fire hit is a fire hit too (fire resistance, fire-immune
      * creatures, water putting it out and every fire reaction apply unchanged); soul fire only adds on top: the blue

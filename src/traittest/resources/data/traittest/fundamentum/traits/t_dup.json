@@ -1,0 +1,26 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 1
+      },
+      {
+        "type": "attribute",
+        "attribute": "minecraft:movement_speed",
+        "amount": 0.1
+      }
+    ],
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 2
+      },
+      {
+        "type": "attribute",
+        "attribute": "minecraft:movement_speed",
+        "amount": 0.2
+      }
+    ]
+  ]
+}

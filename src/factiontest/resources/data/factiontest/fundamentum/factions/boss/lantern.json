@@ -1,0 +1,5 @@
+{
+  "members": ["minecraft:stray"],
+  "parent": "factiontest:squire",
+  "requires": [ { "type": "factiontest:switch", "key": "boss" } ]
+}

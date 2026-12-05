@@ -1,0 +1,8 @@
+{
+  "items": "minecraft:lapis_lazuli",
+  "traits": {
+    "traittest:t_ignite": 1
+  },
+  "replace": true,
+  "priority": 1
+}
