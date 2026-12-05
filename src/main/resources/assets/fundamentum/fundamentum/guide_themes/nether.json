@@ -1,10 +1,10 @@
 {
+  "parent": "stone",
   "name": "Nether",
   "tags": [
     "dark",
     "minecraft"
   ],
-  "style": "bevel",
   "backdrop": "#A1000000",
   "colors": {
     "fill": "#FF2A0E0E",

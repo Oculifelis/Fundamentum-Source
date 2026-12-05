@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:amethyst_shard",
+  "traits": {
+    "traittest:k_thrown_script": 1
+  }
+}

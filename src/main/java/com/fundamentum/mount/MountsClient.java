@@ -7,17 +7,47 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
-/** Sends the mount hotkey ({@link Keys#MOUNT}) to the server (see {@link Mounts}). */
+/**
+ * Sends the mount hotkey ({@link Keys#MOUNT}) to the server (see {@link Mounts}). While riding a {@link RiderActions}
+ * mount, the attack key and the mount ability key ({@link Keys#MOUNT_ABILITY}) go to the mount instead.
+ */
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
 public final class MountsClient {
+    private static int abilityHeld;
+
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
         while (Keys.MOUNT.consumeClick()) {
-            if (Minecraft.getInstance().player != null) {
+            if (mc.player != null) {
                 ClientPacketDistributor.sendToServer(Mounts.TogglePayload.INSTANCE);
             }
+        }
+        boolean riding = mc.player != null && mc.player.getVehicle() instanceof RiderActions;
+        if (riding && Keys.MOUNT_ABILITY.isDown()) {
+            abilityHeld++;
+        } else {
+            if (riding && abilityHeld > 0) {
+                com.fundamentum.port.FNet.toServer(new Mounts.RiderAction(1, abilityHeld));
+            }
+            abilityHeld = 0;
+        }
+        while (Keys.MOUNT_ABILITY.consumeClick()) {
+            // counted by isDown above; drain so presses don't pile up
+        }
+    }
+
+    /** The attack key while riding a {@link RiderActions} mount goes to the mount instead of swinging. */
+    @SubscribeEvent
+    public static void attack(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.isAttack() && mc.player != null && mc.player.getVehicle() instanceof RiderActions) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            com.fundamentum.port.FNet.toServer(new Mounts.RiderAction(0, 0));
         }
     }
 

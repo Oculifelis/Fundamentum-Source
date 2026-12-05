@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Damage types every mod can deal instead of registering its own: one per element ({@code fundamentum:fire} ...
- * {@code fundamentum:arcane}), each already in {@code #fundamentum:element/<e>} and {@code #fundamentum:class/mage}
+ * {@code fundamentum:prismatic}), each already in {@code #fundamentum:element/<e>} and {@code #fundamentum:class/mage}
  * (they are spells' damage; a fire sword or a fire bullet stays melee or marksman and gets its element from its item
  * tag), and {@code fundamentum:bullet}, in {@code #fundamentum:class/marksman} and {@code #minecraft:is_projectile}.
  * Fire is also {@code #minecraft:is_fire} (fire-immune creatures shrug it off), ice {@code #minecraft:is_freezing}
@@ -32,6 +32,7 @@ public final class SharedDamage {
     public static final ResourceKey<DamageType> HOLY = key("holy");
     public static final ResourceKey<DamageType> SHADOW = key("shadow");
     public static final ResourceKey<DamageType> ARCANE = key("arcane");
+    public static final ResourceKey<DamageType> PRISMATIC = key("prismatic");
     public static final ResourceKey<DamageType> BULLET = key("bullet");
 
     private static ResourceKey<DamageType> key(String name) {

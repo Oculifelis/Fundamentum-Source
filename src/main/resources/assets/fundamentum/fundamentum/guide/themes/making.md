@@ -17,6 +17,7 @@ Every field is optional. Anything a theme leaves out comes from the vanilla cont
 - `flat` draws one fill and a thin frame.
 - `bevel` draws container edges and sunken boxes.
 - `textured` tiles block textures across the panel, set under `texture` with a `background` and an optional `border`.
+- `plate` draws the panel from one framed picture, set under `plate` with its `texture`, `width`, `height` and `border`. The corners stay as drawn and the edges and middle repeat. Parchment, Umber and Bracket are built this way.
 
 ## Colours
 
@@ -33,4 +34,4 @@ Colours are `#RRGGBB`, or `#AARRGGBB` for see-through ones. `colors` covers the 
 
 `tags` is a list of words the picker filters by, such as `dark`, `light`, `textured` or `animated`.
 
-Mods ship themes at `assets/<namespace>/fundamentum/guide_themes/` in their jar, and a mod's book can pick one with `"theme"` in its `chapters.json`.
+Mods ship themes at `assets/<namespace>/fundamentum/guide_themes/` in their jar. A mod's book can pick one with `"theme"` in its `chapters.json`.

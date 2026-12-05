@@ -1,0 +1,11 @@
+{
+  "weapon_kind": "ranged",
+  "tiers": [
+    [
+      {
+        "type": "traittest:marker",
+        "amount": 1
+      }
+    ]
+  ]
+}

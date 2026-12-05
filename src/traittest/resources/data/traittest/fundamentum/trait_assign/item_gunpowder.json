@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:gunpowder",
+  "traits": {
+    "traittest:c_java": 1
+  }
+}

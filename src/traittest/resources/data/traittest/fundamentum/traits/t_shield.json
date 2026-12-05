@@ -1,0 +1,10 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "shield_disable",
+        "seconds": 3
+      }
+    ]
+  ]
+}

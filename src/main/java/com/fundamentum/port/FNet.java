@@ -8,7 +8,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -126,7 +125,7 @@ public final class FNet {
 
     /** From the client to the server. Call only on the client. */
     public static void toServer(Object message) {
-        ClientPacketDistributor.sendToServer(wrap(message, Side.TO_SERVER));
+        FNetClient.sendToServer(wrap(message, Side.TO_SERVER));
     }
 
     /** Encodes and decodes the message with its registered codec, as the network would. */

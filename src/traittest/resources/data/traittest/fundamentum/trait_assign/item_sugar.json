@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:sugar",
+  "traits": {
+    "traittest:c_script": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:bow",
+  "traits": {
+    "traittest:r_any": 1
+  }
+}
