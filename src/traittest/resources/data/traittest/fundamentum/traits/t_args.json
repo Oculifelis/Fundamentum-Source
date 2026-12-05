@@ -1,0 +1,24 @@
+{
+  "args": ["amount", {"field": "amount", "scale": 100}],
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 0.25
+      }
+    ],
+    {
+      "args": ["2.amount", "3.amount"],
+      "effects": [
+        {
+          "type": "bonus_damage",
+          "amount": 1
+        },
+        {
+          "type": "bonus_damage",
+          "amount": 1.5
+        }
+      ]
+    }
+  ]
+}

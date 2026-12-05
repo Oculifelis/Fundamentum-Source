@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:stone_axe",
+  "traits": {
+    "traittest:t_shield": 1
+  }
+}

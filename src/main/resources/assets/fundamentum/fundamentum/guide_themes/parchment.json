@@ -1,0 +1,54 @@
+{
+  "name": "Parchment",
+  "tags": [
+    "light",
+    "plate"
+  ],
+  "style": "plate",
+  "backdrop": "#A0101010",
+  "colors": {
+    "fill": "#F2E4BD",
+    "frame": "#65332C",
+    "rule": "#CB8831",
+    "title": "#34201C",
+    "muted": "#7A5A3A",
+    "text": "#34201C",
+    "strong": "#701E1C",
+    "soft": "#4F2930",
+    "mod": "#4F2930",
+    "nav": "#701E1C"
+  },
+  "shadow": false,
+  "accent": {
+    "shift": -0.5,
+    "selection": 50
+  },
+  "well": {
+    "fill": "#35231A",
+    "light": "#FDE9A2",
+    "shadow": "#905029",
+    "line": "#BC742A"
+  },
+  "page": {
+    "text": "#34201C",
+    "heading": "#701E1C",
+    "code": "#905029",
+    "muted": "#7A5A3A",
+    "rule": [
+      "#BC742A",
+      "#FDE9A2"
+    ],
+    "shadow": false
+  },
+  "slot": {
+    "fill": "#35231A",
+    "edge": "#A66229"
+  },
+  "plate": {
+    "texture": "fundamentum:textures/gui/guide_plates/parchment.png",
+    "width": 65,
+    "height": 38,
+    "border": 5,
+    "well": "#18905029"
+  }
+}

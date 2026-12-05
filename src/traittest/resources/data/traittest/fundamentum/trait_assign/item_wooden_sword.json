@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:wooden_sword",
+  "traits": {
+    "traittest:t_bonus": 5
+  }
+}

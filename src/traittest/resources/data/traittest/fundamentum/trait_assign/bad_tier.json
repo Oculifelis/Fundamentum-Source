@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:dirt",
+  "traits": {
+    "traittest:t_bonus": 0
+  }
+}

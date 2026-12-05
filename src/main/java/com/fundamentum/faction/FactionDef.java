@@ -19,7 +19,9 @@ import java.util.Map;
  *   "kind": "faction",                       // or "deity" (see the religion part)
  *   "members": ["minecraft:vindicator", "#minecraft:illager"],
  *   "professions": ["minecraft:cleric"],
- *   "relations": { "mymod:raiders": { "type": "enemy", "spill": 0.5 } },
+ *   "parent": "mymod:order",                 // members also count as members of this faction
+ *   "requires": [conditions],                // the faction counts only while these hold (no player)
+ *   "relations": { "mymod:raiders": { "type": "enemy", "spill": 0.5, "requires": [conditions] } },
  *   "min": -1000, "max": 1000, "start": 0,
  *   "ranks": [ { "id": "hated", "min": -1000, "attitude": "hostile", "price": 1.5 },
  *              { "id": "friendly", "min": 100, "attitude": "friendly", "price": 0.9, "rewards": { ... } } ],
@@ -37,10 +39,27 @@ public record FactionDef(FId id, String name, int color, FId icon, String descri
                          List<String> members, List<FId> professions, Map<FId, Relation> relations,
                          int min, int max, int start, List<Rank> ranks, Map<String, Action> actions,
                          double driftPerDay, int driftToward, Membership membership, boolean teamShared,
-                         boolean enabled, JsonObject raw) {
+                         boolean enabled, FId parent, JsonElement requires, JsonObject raw) {
 
-    /** How this faction stands with another. {@code spill} is the share of a rep change passed on (minus for enemies). */
-    public record Relation(String type, double spill) {
+    /** The form before {@code parent} and {@code requires}. */
+    public FactionDef(FId id, String name, int color, FId icon, String description, String kind,
+                      List<String> members, List<FId> professions, Map<FId, Relation> relations,
+                      int min, int max, int start, List<Rank> ranks, Map<String, Action> actions,
+                      double driftPerDay, int driftToward, Membership membership, boolean teamShared,
+                      boolean enabled, JsonObject raw) {
+        this(id, name, color, icon, description, kind, members, professions, relations, min, max, start, ranks, actions,
+            driftPerDay, driftToward, membership, teamShared, enabled, null, null, raw);
+    }
+
+    /**
+     * How this faction stands with another. {@code spill} is the share of a rep change passed on (minus for enemies).
+     * While {@code requires} fails the relation counts as absent ({@link Factions#relation}).
+     */
+    public record Relation(String type, double spill, JsonElement requires) {
+        public Relation(String type, double spill) {
+            this(type, spill, null);
+        }
+
         public boolean enemy() {
             return "enemy".equals(type);
         }
@@ -121,7 +140,7 @@ public record FactionDef(FId id, String name, int color, FId icon, String descri
                     relations.put(other, new Relation(v.getAsString(), 0));
                 } else {
                     JsonObject r = v.getAsJsonObject();
-                    relations.put(other, new Relation(s(r, "type", "neutral"), d(r, "spill", 0)));
+                    relations.put(other, new Relation(s(r, "type", "neutral"), d(r, "spill", 0), r.get("requires")));
                 }
             });
         }
@@ -176,7 +195,37 @@ public record FactionDef(FId id, String name, int color, FId icon, String descri
         return new FactionDef(id, o.has("name") ? o.get("name").getAsString() : null, color(o), o.has("icon") ? FId.tryOf(o.get("icon").getAsString()) : null,
             s(o, "description", ""), s(o, "kind", "faction"), strings(o.get("members")), List.copyOf(professions),
             Map.copyOf(relations), min, max, start, List.copyOf(ranks), Map.copyOf(actions), perDay, toward, m,
-            b(o, "team_shared", false), b(o, "enabled", true), o);
+            b(o, "team_shared", false), b(o, "enabled", true),
+            o.has("parent") && o.get("parent").isJsonPrimitive() ? FId.tryOf(o.get("parent").getAsString()) : null, o.get("requires"), o);
+    }
+
+    /**
+     * Each faction's line: itself, then its parent, the parent's parent and so on. A parent that is not loaded ends the
+     * line, and so does a faction met twice (a cycle). Each such problem is added to {@code problems}.
+     */
+    static Map<FId, List<FactionDef>> lines(Map<FId, FactionDef> all, List<String> problems) {
+        Map<FId, List<FactionDef>> out = new LinkedHashMap<>();
+        for (FactionDef d : all.values()) {
+            List<FactionDef> line = new ArrayList<>();
+            java.util.Set<FId> seen = new java.util.HashSet<>();
+            FactionDef at = d;
+            while (seen.add(at.id())) {
+                line.add(at);
+                if (at.parent() == null) break;
+                FactionDef next = all.get(at.parent());
+                if (next == null) {
+                    problems.add("faction " + at.id() + " names parent " + at.parent() + ", which is not loaded");
+                    break;
+                }
+                if (seen.contains(next.id())) {
+                    problems.add("faction " + d.id() + " has a parent loop through " + next.id());
+                    break;
+                }
+                at = next;
+            }
+            out.put(d.id(), List.copyOf(line));
+        }
+        return out;
     }
 
     private static void readAlign(JsonObject o, Map<FId, Double> out) {

@@ -1,0 +1,14 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 5,
+        "conditions": {
+          "type": "weapon_kind",
+          "kind": ["thrown", "ranged"]
+        }
+      }
+    ]
+  ]
+}

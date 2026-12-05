@@ -1,0 +1,17 @@
+{
+  "colour": "#C07070",
+  "tiers": [
+    [
+      {
+        "type": "offhand_penalty",
+        "amount": 0.5
+      }
+    ],
+    [
+      {
+        "type": "offhand_penalty",
+        "amount": 0.75
+      }
+    ]
+  ]
+}

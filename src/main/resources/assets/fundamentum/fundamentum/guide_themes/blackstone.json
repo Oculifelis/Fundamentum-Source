@@ -1,10 +1,10 @@
 {
+  "parent": "stone",
   "name": "Blackstone",
   "tags": [
     "dark",
     "minecraft"
   ],
-  "style": "bevel",
   "backdrop": "#A1000000",
   "colors": {
     "fill": "#FF2C2830",

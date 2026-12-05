@@ -1,0 +1,17 @@
+{
+  "tiers": [
+    [
+      {
+        "type": "apply_effect",
+        "effect": "minecraft:slowness",
+        "duration": 100
+      },
+      {
+        "type": "apply_effect",
+        "effect": "minecraft:regeneration",
+        "duration": 100,
+        "to": "self"
+      }
+    ]
+  ]
+}
