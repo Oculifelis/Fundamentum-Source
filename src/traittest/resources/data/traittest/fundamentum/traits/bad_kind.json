@@ -1,0 +1,11 @@
+{
+  "weapon_kind": "laser",
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "amount": 1
+      }
+    ]
+  ]
+}

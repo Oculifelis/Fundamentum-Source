@@ -1,10 +1,10 @@
 {
+  "parent": "plain",
   "name": "Light",
   "tags": [
     "light",
     "editor"
   ],
-  "style": "flat",
   "backdrop": "#8C000000",
   "colors": {
     "fill": "#F5F6F6F4",
@@ -31,6 +31,7 @@
   },
   "page": {
     "text": "#1E2024",
+    "heading": "#1E2024",
     "muted": "#80848C",
     "code": "#8A5A00",
     "rule": [

@@ -1,0 +1,5 @@
+{
+  "creature": "undead",
+  "damage": "#fundamentum:element/holy",
+  "multiplier": 1.5
+}

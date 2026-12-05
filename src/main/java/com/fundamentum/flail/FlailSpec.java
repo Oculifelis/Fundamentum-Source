@@ -32,7 +32,7 @@ public final class FlailSpec {
         "chain_hits", "double_ended", "armor_pierce", "wraps_target");
     /** Fields only a flail's own file sets. */
     public static final Set<String> OWN_KEYS = Set.of("item", "physics", "material", "kind", "damage", "spin_up", "max_spin",
-        "knockback", "ground_slam", "launch", "cooldown", "swing_sound", "on_hit");
+        "knockback", "ground_slam", "launch", "cooldown", "swing_sound", "on_hit", "handle");
 
     public static final String DEFAULT_MATERIAL = "fundamentum:iron";
     public static final String DEFAULT_KIND = "fundamentum:single";
@@ -86,6 +86,8 @@ public final class FlailSpec {
     public final int cooldown;
     public final String swingSound;
     public final List<String> onHit;
+    /** How far the chain's end sits from the hand, in blocks: the length of a held handle (0 hangs it from the hand). */
+    public final double handle;
 
     private FlailSpec(Reader r, String material, String kind) {
         this.item = r.string("item", "");
@@ -118,6 +120,7 @@ public final class FlailSpec {
         this.cooldown = r.integer("cooldown", 14, 0, 400);
         this.swingSound = r.string("swing_sound", "minecraft:entity.player.attack.sweep");
         this.onHit = r.strings("on_hit");
+        this.handle = r.number("handle", 0.0, 0.0, 1.5);
         Launch l = r.launch("launch");
         if (l != null && !physics.launches()) {
             throw new IllegalArgumentException("\"launch\" needs physics launch or hybrid, not " + physics.id());

@@ -1,0 +1,17 @@
+{
+  "colour": "#70B0C0",
+  "tiers": [
+    [
+      {
+        "type": "damage_absorb",
+        "share": 0.25
+      }
+    ],
+    [
+      {
+        "type": "damage_absorb",
+        "share": 0.4
+      }
+    ]
+  ]
+}

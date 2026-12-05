@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:bowl",
+  "traits": {
+    "traittest:c_marker": 1
+  }
+}

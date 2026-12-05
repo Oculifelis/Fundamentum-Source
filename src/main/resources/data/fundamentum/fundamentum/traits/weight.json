@@ -1,0 +1,23 @@
+{
+  "colour": "#A08870",
+  "tiers": [
+    [
+      {
+        "type": "knockback",
+        "strength": 0.3
+      }
+    ],
+    [
+      {
+        "type": "knockback",
+        "strength": 0.6
+      }
+    ],
+    [
+      {
+        "type": "knockback",
+        "strength": 0.9
+      }
+    ]
+  ]
+}

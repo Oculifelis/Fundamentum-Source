@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:stone_shovel",
+  "traits": {
+    "traittest:c_sprint": 1
+  }
+}

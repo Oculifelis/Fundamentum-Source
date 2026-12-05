@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:blaze_rod",
+  "traits": {
+    "traittest:t_offhand": 1
+  }
+}

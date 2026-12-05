@@ -92,6 +92,7 @@ public final class ElementSelfTest {
             MOBS.put(25, spawn(level, EntityTypes.PIG, 25));
             MOBS.put(27, spawn(level, EntityTypes.SHEEP, 27));
             MOBS.put(29, spawn(level, EntityTypes.PIG, 29));
+            MOBS.put(31, spawn(level, EntityTypes.PIG, 31));
             MOBS.put(30, spawn(level, EntityTypes.ZOMBIE, 30));
             return;
         }
@@ -165,6 +166,11 @@ public final class ElementSelfTest {
         report("shatter: an explosion on ice turns into magic x1.5 (2 -> 3)", near(taken, 3), "took " + taken);
         report("the converted hit left the magic (arcane) aura", ElementAuras.find(frozen, ElementRef.parse("#fundamentum:element/arcane")) != null,
             describe(frozen));
+
+        LivingEntity prism = mob(31);
+        hit(level, prism, SharedDamage.PRISMATIC, 1);
+        report("fundamentum:prismatic is in #fundamentum:element/prismatic and leaves that aura",
+            ElementAuras.find(prism, ElementRef.parse("#fundamentum:element/prismatic")) != null, describe(prism));
 
         LivingEntity a = mob(0);
         LivingEntity b = mob(1);
@@ -315,8 +321,11 @@ public final class ElementSelfTest {
     }
 
     private static void forceChunks(ServerLevel level, boolean force) {
-        for (int cx = -1; cx <= 1; cx++) {
-            level.setChunkForced(cx, 0, force);
+        // wider than the floor: only chunks well inside the forced area keep entities processed on 26.x
+        for (int cx = -3; cx <= 3; cx++) {
+            for (int cz = -2; cz <= 2; cz++) {
+                level.setChunkForced(cx, cz, force);
+            }
         }
     }
 

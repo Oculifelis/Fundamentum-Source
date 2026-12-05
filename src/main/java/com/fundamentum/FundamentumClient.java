@@ -18,6 +18,7 @@ public final class FundamentumClient {
         ConfigClient.init();
         PortalCraftingClient.init();
         com.fundamentum.armorset.ArmorSetTooltip.init();
+        com.fundamentum.trait.TraitTooltip.init();
         com.fundamentum.stat.client.StatClient.init();
         com.fundamentum.quest.client.QuestClient.init();
         com.fundamentum.survival.client.SurvivalClient.init();

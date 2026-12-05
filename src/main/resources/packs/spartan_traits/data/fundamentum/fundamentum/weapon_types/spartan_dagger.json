@@ -1,0 +1,19 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:daggers",
+    "#spartan_weaponry_unofficial:daggers"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 2.5,
+  "traits": {
+    "fundamentum:short": 1,
+    "fundamentum:backstab": 2
+  }
+}

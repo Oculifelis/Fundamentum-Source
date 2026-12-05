@@ -1,0 +1,16 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.spartan_traits.description",
+      "fallback": "Weapon traits for Spartan Weaponry weapon types"
+    },
+    "min_format": [
+      107,
+      1
+    ],
+    "max_format": [
+      107,
+      1
+    ]
+  }
+}

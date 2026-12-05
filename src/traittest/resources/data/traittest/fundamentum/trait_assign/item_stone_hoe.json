@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:stone_hoe",
+  "traits": {
+    "traittest:c_mounted": 1
+  }
+}

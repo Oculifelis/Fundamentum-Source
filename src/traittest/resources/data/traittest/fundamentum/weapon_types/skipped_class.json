@@ -1,0 +1,9 @@
+{
+  "items": "#traittest:test_blades",
+  "skip_classes": [
+    "net.minecraft.world.item.Item"
+  ],
+  "traits": {
+    "traittest:t_ignite": 1
+  }
+}

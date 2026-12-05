@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:shears",
+  "traits": {
+    "traittest:c_bare_head": 1
+  }
+}

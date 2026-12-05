@@ -1,0 +1,1 @@
+{"items": ["minecraft:honey_bottle", "#minecraft:logs"], "effect": "minecraft:slowness", "duration": 60, "trigger": "use"}
