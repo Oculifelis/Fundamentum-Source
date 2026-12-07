@@ -1,6 +1,7 @@
 package com.fundamentum.event;
 
 import com.fundamentum.port.FId;
+import com.fundamentum.port.FTags;
 import com.fundamentum.port.FVanilla;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -154,6 +155,7 @@ public final class FEvents {
             }
             if (call.cancelled) return true;
         }
+        EventRules.afterEvent(t.id(), event);
         return false;
     }
 
@@ -257,23 +259,38 @@ public final class FEvents {
      */
     public static boolean matches(Record event, JsonObject where) {
         if (where == null || where.size() == 0) return true;
-        Map<String, Object> fields = fields(event);
+        return matchesFields(fields(event), where);
+    }
+
+    static boolean matchesFields(Map<String, Object> fields, JsonObject where) {
         for (Map.Entry<String, JsonElement> w : where.entrySet()) {
             if (!fields.containsKey(w.getKey())) return false;
-            if (!matchesOne(plain(fields.get(w.getKey())), w.getValue())) return false;
+            if (!matchesField(fields.get(w.getKey()), w.getValue())) return false;
         }
         return true;
+    }
+
+    private static boolean matchesField(Object field, JsonElement want) {
+        if (want.isJsonArray()) {
+            for (JsonElement option : want.getAsJsonArray()) {
+                if (matchesField(field, option)) return true;
+            }
+            return false;
+        }
+        if ((field instanceof Entity || field instanceof ItemStack) && want.isJsonPrimitive()
+            && want.getAsJsonPrimitive().isString() && want.getAsString().startsWith("#")) {
+            FId id = FId.tryOf(want.getAsString().substring(1));
+            if (id == null) return false;
+            if (field instanceof Entity entity) return FTags.is(entity.getType(), FTags.entity(id));
+            ItemStack stack = (ItemStack) field;
+            return !stack.isEmpty() && stack.is(FTags.item(id));
+        }
+        return matchesOne(plain(field), want);
     }
 
     private static boolean matchesOne(JsonElement value, JsonElement want) {
         if (want == null || want.isJsonNull()) return value == null;
         if (value == null) return false;
-        if (want.isJsonArray()) {
-            for (JsonElement w : want.getAsJsonArray()) {
-                if (matchesOne(value, w)) return true;
-            }
-            return false;
-        }
         if (want.isJsonObject()) {
             JsonObject range = want.getAsJsonObject();
             if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return false;

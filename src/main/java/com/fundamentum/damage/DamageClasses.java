@@ -72,7 +72,7 @@ public final class DamageClasses {
         if (source.isIndirect()) {
             ItemStack weapon = Elements.weapon(source);
             if (weapon != null && !weapon.isEmpty()) {
-                List<DamageClass> byWeapon = CLASSES.stream().filter(c -> weapon.is(c.weapons())).toList();
+                List<DamageClass> byWeapon = CLASSES.stream().filter(c -> com.fundamentum.condition.ConditionalTags.is(weapon, c.weapons(), source.getEntity())).toList();
                 if (!byWeapon.isEmpty()) {
                     return byWeapon;
                 }

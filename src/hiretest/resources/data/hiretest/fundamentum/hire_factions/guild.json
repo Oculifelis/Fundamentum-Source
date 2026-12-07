@@ -1,0 +1,5 @@
+{
+  "faction": "hiretest:guild",
+  "routes": { "banner": false },
+  "defaults": { "loyalty": { "start": 50, "loss": { "upkeep_missed": 20, "hit_by_owner": 5 } } }
+}

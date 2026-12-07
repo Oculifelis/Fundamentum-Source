@@ -72,7 +72,10 @@ import org.slf4j.LoggerFactory;
  */
 public final class FlailExamples {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, "fundamentum");
-    /** The example flails, one per physics model, and a scythe (their data is in this test folder). */
+    /**
+     * The example flails, one per physics model, two drawn from parts ({@code example_flail_parts} hits with its head,
+     * {@code example_flail_lash} has no head hitbox), and a scythe (their data is in this test folder).
+     */
     public static final List<RegistryObject<Item>> EXAMPLES = new ArrayList<>();
     public static final RegistryObject<Item> EXAMPLE_SCYTHE;
 
@@ -80,6 +83,9 @@ public final class FlailExamples {
         if (!FMLEnvironment.production) {
             for (FlailPhysics p : FlailPhysics.values()) {
                 EXAMPLES.add(ITEMS.register("example_flail_" + p.id(), () -> new Item(new Item.Properties().durability(500))));
+            }
+            for (String parts : new String[] {"parts", "lash"}) {
+                EXAMPLES.add(ITEMS.register("example_flail_" + parts, () -> new Item(new Item.Properties().durability(500))));
             }
             EXAMPLE_SCYTHE = ITEMS.register("example_scythe", () -> new Item(new Item.Properties().durability(500)));
         } else {

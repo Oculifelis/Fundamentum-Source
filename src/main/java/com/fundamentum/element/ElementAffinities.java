@@ -22,7 +22,7 @@ import net.minecraftforge.common.MinecraftForge;
  * Affinities: how much of an element's hits a creature shrugs off. The same shape in two places:
  * <ul>
  * <li>per creature type, {@code fundamentum:element_affinity} on entity types
- * ({@code data/<ns>/data_maps/entity_type/element_affinity.json}, keys are entity types or {@code #tags}; 1.20.1 has no
+ * ({@code data/fundamentum/data_maps/entity_type/element_affinity.json}, keys are entity types or {@code #tags}; 1.20.1 has no
  * data maps, so Fundamentum reads the same files itself, see {@link JsonDataMap});</li>
  * <li>per item, the item NBT tag {@code fundamentum:element_affinity} (1.20.1 has no data components), counted while the
  * item is worn or held (armour, shields, trinkets; give it with

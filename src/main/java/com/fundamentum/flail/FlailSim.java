@@ -12,6 +12,10 @@ import com.fundamentum.whip.WhipVec;
  * {@code head_mass}, a link 0.15), bent back toward straight by {@code stiffness}, slowed by {@code damping}, and
  * bounced off blocks by {@code bounce}. The hand drives the heads toward a moving target (the arc of a swing, the
  * circle of a spin); how closely they follow is {@code inertia} (a heavy, sluggish head lags and carries through).
+ *
+ * <p>A flail with a {@code parts} block ({@link FlailParts}) has one segment a part, each its own length (pixels / 16
+ * times the block's {@code scale}) and weighing its part's {@code mass}; each joint bends back toward straight by its
+ * part's {@code stiffness}. The drawn parts run their own finer chain on the client ({@link FlailChain}).
  */
 public final class FlailSim {
     /** What the hand is doing with the flail. */
@@ -69,8 +73,10 @@ public final class FlailSim {
         for (int h = 0; h < points.length; h++) {
             reach[h] = sideLength();
             double off = (h - (points.length - 1) * 0.5) * 0.08;
+            double down = 0;
             for (int i = 0; i < points[h].length; i++) {
-                WhipVec p = root.add(new WhipVec(off, -reach[h] * i / spec.chainSegments, 0));
+                down += i == 0 ? 0 : rest(h, i);
+                WhipVec p = root.add(new WhipVec(off, -down, 0));
                 points[h][i] = p;
                 prev[h][i] = p;
             }
@@ -78,6 +84,21 @@ public final class FlailSim {
         mode = Mode.IDLE;
         tick = 0;
         spin = 0;
+    }
+
+    /** Segment {@code i}'s rest length (the one ending at point {@code i}, 1 and up), blocks. */
+    double rest(int h, int i) {
+        FlailParts parts = spec.parts;
+        return parts != null ? parts.lengthBlocks(i - 1) : reach[h] / (points[h].length - 1);
+    }
+
+    /** The mass at point {@code i} (1 and up): the part's for a parts flail, else a link's or the head's. */
+    double mass(int i, int n) {
+        FlailParts parts = spec.parts;
+        if (parts != null) {
+            return parts.segment(i - 1).mass();
+        }
+        return i == n - 1 ? spec.headMass : LINK_MASS;
     }
 
     /** One chain's length: a double-ended flail is held in the middle, so each end gets half. */
@@ -196,6 +217,9 @@ public final class FlailSim {
             for (int it = 0; it < ITERATIONS; it++) {
                 constrain(h);
             }
+            if (spec.parts != null) {
+                exact(h);
+            }
             if (solids != null) {
                 collide(h, solids);
             }
@@ -306,31 +330,47 @@ public final class FlailSim {
     private void constrain(int h) {
         WhipVec[] p = points[h];
         int n = p.length;
-        double rest = reach[h] / (n - 1);
         boolean slack = mode == Mode.LAUNCH && thrown(h);
-        double headW = 1.0 / spec.headMass, linkW = 1.0 / LINK_MASS;
         for (int i = 1; i < n; i++) {
+            double rest = rest(h, i);
             WhipVec d = p[i].sub(p[i - 1]);
             double len = d.length();
             if (len < 1.0E-9 || (slack && len <= rest)) {
                 continue;
             }
-            double wa = i - 1 == 0 ? 0 : linkW;
-            double wb = i == n - 1 ? headW : linkW;
+            double wa = i - 1 == 0 ? 0 : 1.0 / mass(i - 1, n);
+            double wb = 1.0 / mass(i, n);
             double diff = (len - rest) / len;
             double total = wa + wb;
             p[i - 1] = p[i - 1].addScaled(d, diff * wa / total);
             p[i] = p[i].addScaled(d, -diff * wb / total);
         }
-        if (!spec.physics.rigid() && spec.stiffness > 0) {
-            double k = spec.stiffness * 0.25;
+        FlailParts parts = spec.parts;
+        if (!spec.physics.rigid() && (spec.stiffness > 0 || parts != null)) {
             for (int i = 2; i < n; i++) {
+                double k = parts == null ? spec.stiffness * 0.25
+                    : Math.min(1.0, parts.segment(i - 1).stiffness() / FlailParts.STIFFNESS_PER_UNIT * 0.25);
                 WhipVec dir = p[i - 1].sub(p[i - 2]).normalize(WhipVec.ZERO);
-                if (dir == WhipVec.ZERO) {
+                if (k <= 0 || dir == WhipVec.ZERO) {
                     continue;
                 }
-                WhipVec straight = p[i - 1].addScaled(dir, rest);
+                WhipVec straight = p[i - 1].addScaled(dir, rest(h, i));
                 p[i] = p[i].lerp(straight, k);
+            }
+        }
+    }
+
+    /**
+     * A parts chain's segments set to their exact lengths, root to tip, moving only the outer point: each part is a
+     * drawn model of fixed size, so the solver's small stretch under a heavy head would show as gaps.
+     */
+    private void exact(int h) {
+        WhipVec[] p = points[h];
+        for (int i = 1; i < p.length; i++) {
+            WhipVec d = p[i].sub(p[i - 1]);
+            double len = d.length();
+            if (len > 1.0E-9) {
+                p[i] = p[i - 1].addScaled(d, rest(h, i) / len);
             }
         }
     }
@@ -343,8 +383,8 @@ public final class FlailSim {
      */
     private void limit(int h) {
         WhipVec[] p = points[h], q = prev[h];
-        double max = reach[h] / (p.length - 1) * 1.1;
         for (int i = 1; i < p.length; i++) {
+            double max = rest(h, i) * 1.1;
             WhipVec step = p[i].sub(q[i]);
             double s = step.length();
             if (s > MAX_STEP) {
@@ -445,7 +485,7 @@ public final class FlailSim {
         for (int h = 0; h < points.length; h++) {
             WhipVec[] p = points[h], q = prev[h];
             for (int i = 1; i < p.length; i++) {
-                double m = i == p.length - 1 ? spec.headMass : LINK_MASS;
+                double m = mass(i, p.length);
                 double v2 = p[i].sub(q[i]).lengthSqr();
                 e += m * (0.5 * v2 + GRAVITY * (p[i].y() - root.y()));
             }

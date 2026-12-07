@@ -71,6 +71,11 @@ public final class FNet {
         return player.connection != null && player.connection.connection != null && player.connection.connection.channel() != null && channel.isRemotePresent(player.connection.connection);
     }
 
+    /** True when the player's client can take this registered message class. */
+    public static boolean canReceive(ServerPlayer player, Class<?> type) {
+        return BY_CLASS.containsKey(type) && canReceive(channel(), player);
+    }
+
     public static void toPlayer(ServerPlayer player, Object message) {
         if (canReceive(channel(), player)) channel().send(PacketDistributor.PLAYER.with(() -> player), wrap(message, Side.TO_CLIENT));
     }
