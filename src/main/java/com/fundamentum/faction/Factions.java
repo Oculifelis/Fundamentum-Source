@@ -133,6 +133,7 @@ public final class Factions {
         NeoForge.EVENT_BUS.addListener(Factions::onBreak);
         registerConditions();
         FactionCommand.init();
+        Provoke.init();
     }
 
     // ---- data
@@ -605,6 +606,7 @@ public final class Factions {
         if (!(e.getNewAboutToBeSetTarget() instanceof ServerPlayer p)) return;
         LivingEntity mob = e.getEntity();
         if (mob.getLastHurtByMob() == p) return; // fights back when struck
+        if (Provoke.provokedBy(mob) == p) return; // provoked
         String a = attitude(mob, p);
         if (FactionDef.FRIENDLY.equals(a) || FactionDef.DEFEND.equals(a)) e.setCanceled(true);
     }

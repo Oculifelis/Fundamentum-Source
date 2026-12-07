@@ -52,6 +52,7 @@ public final class FactionSelfTest {
     private static int rankEvents;
     private static int ticks;
     private static int ranAt;
+    private static boolean finished;
     private static java.util.concurrent.CompletableFuture<Void> reload;
     /** pack.mcmeta for the second test pack, the same format as this tree's own packs. */
     private static final String PACK_META = "{\"pack\": {\"description\": \"factiontest extra\", \"pack_format\": 48}}";
@@ -76,7 +77,7 @@ public final class FactionSelfTest {
         });
     }
 
-    private static void check(boolean ok, String what) {
+    static void check(boolean ok, String what) {
         String line = (ok ? "PASS " : "FAIL ") + what;
         if (!ok) failed = true;
         LINES.add(line);
@@ -93,7 +94,9 @@ public final class FactionSelfTest {
                 ranAt = ticks;
                 check(!reload.isCompletedExceptionally(), "the second test pack reloads");
                 run(server);
+                ProvokeSelfTest.begin(server.overworld(), AT, ticks, FactionSelfTest::check);
             }
+            ProvokeSelfTest.tick(ticks);
             if (ranAt == 0 && ticks >= 400) {
                 ranAt = ticks;
                 check(false, "the second test pack never finished reloading");
@@ -102,7 +105,9 @@ public final class FactionSelfTest {
             LOG.error("FACTIONTEST threw", t);
             check(false, "threw " + t);
         }
-        if (ranAt == 0 || ticks != ranAt + 20) return;
+        if (ranAt == 0 || finished || ticks < ranAt + 20 || !(ProvokeSelfTest.done() || ticks > ranAt + 500)) return;
+        finished = true;
+        if (!ProvokeSelfTest.done()) check(false, "the provoke test never finished");
         LINES.add(failed ? "RESULT FAIL" : "RESULT PASS");
         LOG.info("FACTIONTEST RESULT {}", failed ? "FAIL" : "PASS");
         try {
@@ -122,7 +127,7 @@ public final class FactionSelfTest {
         return n;
     }
 
-    private static <T extends Mob> T spawn(ServerLevel level, EntityType<T> type, int dx) {
+    static <T extends Mob> T spawn(ServerLevel level, EntityType<T> type, int dx) {
         T m = type.create(level);
         m.setPos(AT.getX() + dx + 0.5, AT.getY(), AT.getZ() + 3.5);
         m.setNoAi(false);
@@ -191,6 +196,9 @@ public final class FactionSelfTest {
 
     private static void run(MinecraftServer server) {
         ServerLevel level = server.overworld();
+        // mobs an earlier run left saved in the forced chunk would join this run's fights
+        for (Mob m : level.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(AT.getX() - 48, AT.getY() - 48, AT.getZ() - 48,
+            AT.getX() + 48, AT.getY() + 48, AT.getZ() + 48))) m.discard();
         for (int x = -6; x <= 6; x++) {
             for (int z = -6; z <= 6; z++) {
                 level.setBlockAndUpdate(AT.offset(x, -1, z), Blocks.STONE.defaultBlockState());
@@ -308,9 +316,11 @@ public final class FactionSelfTest {
 
         // acts
         vindicator.die(p.damageSources().playerAttack(p));
+        vindicator.discard(); // die() alone leaves the mob in the world, flagged dead, for later tests to hit
         check(Factions.rep(p, LANTERN) == 100, "killing a member costs 50 rep (" + Factions.rep(p, LANTERN) + ")");
         check(Factions.alignment(p, ORDER) == -2, "and pushes alignment (" + Factions.alignment(p, ORDER) + ")");
         pillager.die(p.damageSources().playerAttack(p));
+        pillager.discard();
         check(Factions.rep(p, LANTERN) == 110, "killing an enemy member earns 10 rep (" + Factions.rep(p, LANTERN) + ")");
         check(Factions.act(p, "quest_done") == 1 && Factions.rep(p, LANTERN) == 140, "a custom act applies (" + Factions.rep(p, LANTERN) + ")");
         level.setBlockAndUpdate(AT.offset(0, 0, -3), Blocks.GOLD_BLOCK.defaultBlockState());

@@ -163,6 +163,7 @@ public final class ShieldSelfTest {
             float control = emberControl.getMaxHealth() - emberControl.getHealth();
             report("element resistance: fire on a raised ember shield is halved", control > 0 && Math.abs(raised * 2 - control) < 0.6,
                 raised + " vs " + control);
+            enchanting(level);
             long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
             LOG.info("SHIELDTEST DONE {}/{} failed={}", passed, RESULTS.size(), RESULTS.size() - passed);
             level.getEntitiesOfClass(Entity.class, new AABB(BASE).inflate(64),
@@ -234,6 +235,27 @@ public final class ShieldSelfTest {
         e.setHealth(e.getMaxHealth());
         level.addFreshEntity(e);
         return e;
+    }
+
+    /**
+     * A Fundamentum shield takes Unbreaking and Mending from #minecraft:enchantable/durability (books in an anvil,
+     * Unbreaking at the table). Vanilla's tag names only minecraft:shield.
+     */
+    private static void enchanting(ServerLevel level) {
+        var lookup = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        ItemStack shield = stack("example_tower_shield");
+        StringBuilder missing = new StringBuilder();
+        for (var key : List.of(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, net.minecraft.world.item.enchantment.Enchantments.MENDING)) {
+            var e = lookup.getOrThrow(key);
+            if (!e.value().isSupportedItem(shield) || !shield.supportsEnchantment(e)) {
+                missing.append(' ').append(key);
+            }
+        }
+        if (!shield.isPrimaryItemFor(lookup.getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING))) {
+            missing.append(" table");
+        }
+        report("enchanting: a Fundamentum shield takes Unbreaking and Mending from the durability tag", missing.length() == 0,
+            missing.length() == 0 ? "anvil and table" : "missing" + missing);
     }
 
     private static void report(String name, boolean ok, String detail) {
