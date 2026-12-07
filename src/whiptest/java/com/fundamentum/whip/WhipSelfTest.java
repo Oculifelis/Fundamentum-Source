@@ -310,8 +310,9 @@ final class WhipSelfTest {
             report(new Case("homing bolt turns to a zombie 40 degrees off", EntityType.ZOMBIE, 4.0, 40, false, false, true), hp < 20.0F,
                 "health 20.0 -> " + hp);
             target.discard();
+            enchanting();
             long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
-            LOG.info("WHIPTEST DONE {}/{} (swing ends {})", passed, RUNS + 2, ENDS);
+            LOG.info("WHIPTEST DONE {}/{} (swing ends {})", passed, RUNS + 3, ENDS);
             level.setChunkForced(0, 0, false);
             server.halt(false);
             extra = 2;
@@ -339,8 +340,31 @@ final class WhipSelfTest {
         return e;
     }
 
+    /**
+     * The example whip takes Unbreaking and Mending by book in an anvil and Unbreaking at the enchanting table, from
+     * #minecraft:enchantable/durability (whips wear on hits and slams).
+     */
+    private static void enchanting() {
+        ItemStack whip = new ItemStack(Whips.EXAMPLE_WHIP.get());
+        StringBuilder missing = new StringBuilder();
+        for (net.minecraft.world.item.enchantment.Enchantment e : List.of(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING,
+            net.minecraft.world.item.enchantment.Enchantments.MENDING)) {
+            if (!e.canEnchant(whip)) {
+                missing.append(' ').append(e.getDescriptionId());
+            }
+        }
+        if (!net.minecraft.world.item.enchantment.Enchantments.UNBREAKING.canApplyAtEnchantingTable(whip)) {
+            missing.append(" table");
+        }
+        report("the whip takes Unbreaking and Mending", missing.length() == 0, missing.length() == 0 ? "anvil and table" : "missing" + missing);
+    }
+
     private static void report(Case c, boolean pass, String detail) {
-        String line = (pass ? "PASS " : "FAIL ") + c.name + ": " + detail;
+        report(c.name, pass, detail);
+    }
+
+    private static void report(String name, boolean pass, String detail) {
+        String line = (pass ? "PASS " : "FAIL ") + name + ": " + detail;
         RESULTS.add(line);
         LOG.info("WHIPTEST {}", line);
     }

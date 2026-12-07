@@ -176,6 +176,7 @@ public final class ShieldSelfTest {
             report("throw: the thrown round shield is still out, flying back or caught",
                 thrownShield != null && (thrownShield.isAlive() || thrower.getMainHandItem().is(stack("example_round_shield").getItem())),
                 thrownShield == null ? "none" : thrownShield.position() + " " + thrownShield.isAlive());
+            enchanting();
             long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
             LOG.info("SHIELDTEST DONE {}/{} failed={}", passed, RESULTS.size(), RESULTS.size() - passed);
             level.getEntitiesOfClass(Entity.class, new AABB(BASE).inflate(64),
@@ -277,6 +278,27 @@ public final class ShieldSelfTest {
         e.setHealth(e.getMaxHealth());
         level.addFreshEntity(e);
         return e;
+    }
+
+    /**
+     * A Fundamentum shield takes Unbreaking and Mending from #minecraft:enchantable/durability alone (books in an anvil,
+     * Unbreaking at the table). The tag rule is checked by itself: vanilla's own rule already lets any damageable item
+     * take them on 1.20.1, so the full check would pass without the tag.
+     */
+    private static void enchanting() {
+        ItemStack shield = stack("example_tower_shield");
+        StringBuilder missing = new StringBuilder();
+        for (net.minecraft.world.item.enchantment.Enchantment e : List.of(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING,
+            net.minecraft.world.item.enchantment.Enchantments.MENDING)) {
+            if (!com.fundamentum.item.WeaponEnchanting.supports(e, shield) || !e.canEnchant(shield)) {
+                missing.append(' ').append(e.getDescriptionId());
+            }
+        }
+        if (!com.fundamentum.item.WeaponEnchanting.primary(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, shield)) {
+            missing.append(" table");
+        }
+        report("enchanting: a Fundamentum shield takes Unbreaking and Mending from the durability tag", missing.length() == 0,
+            missing.length() == 0 ? "anvil and table" : "missing" + missing);
     }
 
     private static void report(String name, boolean ok, String detail) {
