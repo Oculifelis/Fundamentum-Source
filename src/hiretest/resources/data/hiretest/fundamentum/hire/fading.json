@@ -1,0 +1,7 @@
+{
+  "faction": "hiretest:guild",
+  "units": [ { "entity": "minecraft:vindicator" } ],
+  "cost": { "items": [ { "id": "minecraft:emerald", "count": 1 } ] },
+  "contract": { "term_days": 0 },
+  "loyalty": { "start": 10, "decay_per_day": 240, "desert_below": 1, "on_desert": "vanish" }
+}

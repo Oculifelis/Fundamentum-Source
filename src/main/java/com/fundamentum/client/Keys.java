@@ -9,7 +9,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
 /** Fundamentum's hotkeys, in its own key category: the mount (V), the grappling hook (H), dodge (Left Alt), summons on
- * and off (K), the stats screen and the HUD editor (both unbound). */
+ * and off (K), the hireling order wheel (J), the stats screen and the HUD editor (both unbound). */
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
 public final class Keys {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("fundamentum", "fundamentum"));
@@ -21,11 +21,16 @@ public final class Keys {
     public static final KeyMapping DODGE = new KeyMapping("key.fundamentum.dodge", InputConstants.KEY_LALT, CATEGORY);
     /** Switches the player's minions and sentries off and on (see com.fundamentum.summon.SummonToggle). K by default. */
     public static final KeyMapping SUMMONS = new KeyMapping("key.fundamentum.summons", InputConstants.KEY_K, CATEGORY);
+    /** Opens the hireling order wheel (see com.fundamentum.hire.client.HireWheelScreen). J by default. */
+    public static final KeyMapping HIRE_ORDERS = new KeyMapping("key.fundamentum.hire_orders", InputConstants.KEY_J, CATEGORY);
     /** Opens the stats screen; unbound until the player picks a key. */
     public static final KeyMapping STATS = new KeyMapping("key.fundamentum.stats", InputConstants.UNKNOWN.getValue(), CATEGORY);
 
     /** Opens the quest journal; unbound until the player picks a key ({@code /quests} works too). */
     public static final KeyMapping QUESTS = new KeyMapping("key.fundamentum.quests", InputConstants.UNKNOWN.getValue(), CATEGORY);
+
+    /** Hold to see every party tracker row and scroll them with the mouse wheel. O, since P opens Social Interactions. */
+    public static final KeyMapping PARTY = new KeyMapping("key.fundamentum.party", InputConstants.KEY_O, CATEGORY);
 
     /** Opens the HUD editor; unbound until the player picks a key. */
     public static final KeyMapping HUD_EDITOR = new KeyMapping("key.fundamentum.hud_editor", InputConstants.UNKNOWN.getValue(), CATEGORY);
@@ -38,9 +43,11 @@ public final class Keys {
         event.register(HOOK);
         event.register(DODGE);
         event.register(SUMMONS);
+        event.register(HIRE_ORDERS);
         event.register(STATS);
         event.register(QUESTS);
         event.register(HUD_EDITOR);
+        event.register(PARTY);
     }
 
     private Keys() {}
