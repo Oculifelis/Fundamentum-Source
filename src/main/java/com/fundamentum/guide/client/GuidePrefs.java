@@ -18,7 +18,8 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 
 /**
- * One player's guide settings: pinned pages, recently opened pages, the chapters left open in the list and the list's width. Kept in
+ * One player's guide settings: pinned pages, recently opened pages, the chapters left open in the list, the list's width
+ * and how the theme picker lays out its tags and colours. Kept in
  * {@code config/fundamentum-guide.json}; a missing or broken file just starts empty. Client only, the same file on every version.
  */
 final class GuidePrefs {
@@ -39,6 +40,9 @@ final class GuidePrefs {
     static final int MAX_COLS = 7;
     /** How many themes the picker shows per row. */
     private static int themeCols = 4;
+    /** Where the picker's Tags and Colours bars sit: fold, scroll or rail. */
+    static final List<String> LAYOUTS = List.of("fold", "scroll", "rail");
+    private static String themeLayout = "fold";
 
     private GuidePrefs() { }
 
@@ -79,6 +83,9 @@ final class GuidePrefs {
             if (j.has("nav_width") && j.get("nav_width").isJsonPrimitive()) navWidth = Math.max(0, j.get("nav_width").getAsInt());
             if (j.has("theme_columns") && j.get("theme_columns").isJsonPrimitive()) themeCols = Math.max(MIN_COLS, Math.min(MAX_COLS, j.get("theme_columns").getAsInt()));
             if (j.has("nav_folded") && j.get("nav_folded").isJsonPrimitive()) navFolded = j.get("nav_folded").getAsBoolean();
+            if (j.has("theme_layout") && j.get("theme_layout").isJsonPrimitive() && LAYOUTS.contains(j.get("theme_layout").getAsString())) {
+                themeLayout = j.get("theme_layout").getAsString();
+            }
         } catch (IOException | RuntimeException e) {
             PINNED.clear();
             RECENT.clear();
@@ -112,6 +119,7 @@ final class GuidePrefs {
         if (navWidth > 0) j.addProperty("nav_width", navWidth);
         j.addProperty("nav_folded", navFolded);
         j.addProperty("theme_columns", themeCols);
+        j.addProperty("theme_layout", themeLayout);
         try {
             File f = file();
             f.getParentFile().mkdirs();
@@ -243,6 +251,18 @@ final class GuidePrefs {
         cols = Math.max(MIN_COLS, Math.min(MAX_COLS, cols));
         if (cols == themeCols) return;
         themeCols = cols;
+        save();
+    }
+
+    static String themeLayout() {
+        load();
+        return themeLayout;
+    }
+
+    static void setThemeLayout(String layout) {
+        load();
+        if (!LAYOUTS.contains(layout) || layout.equals(themeLayout)) return;
+        themeLayout = layout;
         save();
     }
 }

@@ -26,7 +26,7 @@ import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
  * Affinities: how much of an element's hits a creature shrugs off. The same shape in two places:
  * <ul>
  * <li>per creature type, the data map {@code fundamentum:element_affinity} on entity types
- * ({@code data/<ns>/data_maps/entity_type/element_affinity.json}, keys are entity types or {@code #tags});</li>
+ * ({@code data/fundamentum/data_maps/entity_type/element_affinity.json}, keys are entity types or {@code #tags});</li>
  * <li>per item, the data component {@code fundamentum:element_affinity}, counted while the item is worn or held (armour,
  * shields, trinkets; give it with {@code /give @s diamond_chestplate[fundamentum:element_affinity={resist:{...}}]} or
  * in a mod's item properties).</li>

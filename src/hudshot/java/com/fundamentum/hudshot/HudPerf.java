@@ -26,7 +26,8 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Test runs only ({@code gradlew runClient -Phudshot}): hides and mutes the client, makes a flat survival world and
  * times Fundamentum's HUD layers per frame with System.nanoTime for about 15 seconds, then prints the median and worst.
- * With {@code -Phudshot=perf} it closes after that; otherwise {@link HudShot} goes on.
+ * With {@code -Phudshot=perf} it closes after that; otherwise {@link HudShot} goes on ({@link PartyShot} with
+ * {@code -Phudshot=party}, in a normal world).
  */
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
 public final class HudPerf {
@@ -129,7 +130,7 @@ public final class HudPerf {
         LevelSettings settings = new LevelSettings(name, GameType.CREATIVE,
             new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true, WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(20261111L, false, false),
-            provider -> provider.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(),
+            provider -> provider.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow("party".equals(MODE) ? WorldPresets.NORMAL : WorldPresets.FLAT).value().createWorldDimensions(),
             new TitleScreen());
     }
 

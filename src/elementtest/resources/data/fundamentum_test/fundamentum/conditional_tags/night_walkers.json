@@ -1,0 +1,6 @@
+{
+  "registry": "entity_type",
+  "tag": "fundamentum_test:night_walkers",
+  "values": ["minecraft:zombie", "#minecraft:skeletons"],
+  "conditions": {"type": "time", "period": "night"}
+}
