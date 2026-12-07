@@ -32,7 +32,7 @@ public final class FlailSpec {
         "chain_hits", "double_ended", "armor_pierce", "wraps_target");
     /** Fields only a flail's own file sets. */
     public static final Set<String> OWN_KEYS = Set.of("item", "physics", "material", "kind", "damage", "spin_up", "max_spin",
-        "knockback", "ground_slam", "launch", "cooldown", "swing_sound", "on_hit", "handle");
+        "knockback", "ground_slam", "launch", "cooldown", "swing_sound", "on_hit", "handle", "parts");
 
     public static final String DEFAULT_MATERIAL = "fundamentum:iron";
     public static final String DEFAULT_KIND = "fundamentum:single";
@@ -88,6 +88,10 @@ public final class FlailSpec {
     public final List<String> onHit;
     /** How far the chain's end sits from the hand, in blocks: the length of a held handle (0 hangs it from the hand). */
     public final double handle;
+    /** Each link and the head as its own model on its own segment ({@code "parts"}), or null for the plain drawn chain. */
+    public final FlailParts parts;
+    /** The head deals damage on contact: false only for a parts flail whose head has {@code "hitbox": false}. */
+    public final boolean headHits;
 
     private FlailSpec(Reader r, String material, String kind) {
         this.item = r.string("item", "");
@@ -95,9 +99,31 @@ public final class FlailSpec {
         this.material = material;
         this.kind = kind;
         this.headCount = r.integer("head_count", 1, 1, 4);
-        this.chainLength = r.number("chain_length", 2.0, 0.5, 12.0);
-        this.chainSegments = physics.rigid() ? 1 : r.integer("chain_segments", 8, 1, 24);
-        this.impactRadius = r.number("impact_radius", 0.35, 0.1, 2.0);
+        double length = r.number("chain_length", 2.0, 0.5, 12.0);
+        int segments = physics.rigid() ? 1 : r.integer("chain_segments", 8, 1, 24);
+        double radius = r.number("impact_radius", 0.35, 0.1, 2.0);
+        JsonObject partsJson = r.object("parts");
+        this.parts = partsJson == null ? null : FlailParts.parse(partsJson, r.number("stiffness", 0.2, 0.0, 1.0),
+            r.number("damping", 0.06, 0.0, 0.5), r.number("head_mass", 1.0, 0.05, 20.0), radius);
+        if (parts != null) {
+            // The parts set the chain: one segment a part, their lengths in blocks, the head's own hit radius.
+            if (physics != FlailPhysics.LINKS) {
+                throw new IllegalArgumentException("\"parts\" needs physics links, not " + physics.id());
+            }
+            if (headCount != 1) {
+                throw new IllegalArgumentException("\"parts\" needs head_count 1, not " + headCount);
+            }
+            segments = parts.count();
+            length = 0;
+            for (int i = 0; i < segments; i++) {
+                length += parts.lengthBlocks(i);
+            }
+            radius = parts.hitRadius;
+        }
+        this.chainLength = length;
+        this.chainSegments = segments;
+        this.impactRadius = radius;
+        this.headHits = parts == null || parts.hitbox;
         this.spread = r.number("spread", 20.0, 0.0, 180.0);
         this.chainHits = r.bool("chain_hits", false);
         this.doubleEnded = r.bool("double_ended", false);

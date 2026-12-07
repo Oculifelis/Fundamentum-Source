@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "fundamentum:flail_parts",
+    "models": [
+      "minecraft:item/stick",
+      "minecraft:item/string",
+      "minecraft:item/feather"
+    ]
+  }
+}

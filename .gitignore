@@ -12,6 +12,7 @@ run-systems2test/
 .s2w/
 run-porttest/
 run-configtest/
+run-partytest/
 run-eventtest/
 run-unlocktest/
 run-stattest/
@@ -33,3 +34,4 @@ run-perftest/
 run-hudshot/
 _shots/
 run-*test/
+run-emissivetest/

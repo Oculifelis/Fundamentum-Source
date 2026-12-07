@@ -3,6 +3,9 @@ package com.fundamentum.event;
 import com.fundamentum.config.ConfigEvent;
 import com.fundamentum.config.ConfigValue;
 import com.fundamentum.config.FConfig;
+import com.fundamentum.effect.Effects;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.fundamentum.port.FId;
 import com.fundamentum.port.FLife;
 import com.fundamentum.port.FVanilla;
@@ -211,9 +214,12 @@ public final class EventSelfTest {
         player.setRemainingFireTicks(0);
         check(onFire && !burning.testPlayer(player), "player conditions read from JSON are kept");
 
+        eventRules(player, fake);
+        creditedKill(fake, server);
+
         // every event Fundamentum's own systems post is registered, with the right cancel flag
         String[][] own = {
-            {"shield_blocked", "false"}, {"effect_applied", "true"}, {"effect_ended", "false"}, {"effect_tick", "true"},
+            {"player_killed_entity", "false"}, {"shield_blocked", "false"}, {"effect_applied", "true"}, {"effect_ended", "false"}, {"effect_tick", "true"},
             {"loot_added", "true"}, {"boss_loot_dropped", "false"}, {"music_changed", "false"}, {"moon_rose", "false"},
             {"moon_set", "false"}, {"night_event_started", "false"}, {"night_event_ended", "false"},
             {"meter_threshold", "false"}, {"element_reacted", "false"}, {"boss_spawned", "false"},
@@ -228,7 +234,56 @@ public final class EventSelfTest {
         // the records in Events, plus fundamentum:config_changed, which Events registers for the config system
         long count = FEvents.types().stream().filter(t -> t.type().getEnclosingClass() == Events.class).count()
             + (FEvents.type(FId.of("fundamentum", "config_changed")) != null ? 1 : 0);
-        check(wrong.isEmpty() && count == 61, "Events holds its 61 event types " + (wrong.isEmpty() ? "(" + count + ")" : wrong));
+        check(wrong.isEmpty() && count == 62, "Events holds its 62 event types " + (wrong.isEmpty() ? "(" + count + ")" : wrong));
+    }
+
+    private static void creditedKill(ServerPlayer killer, MinecraftServer server) {
+        var zombie = FVanilla.create(FId.of("minecraft:zombie"), server.overworld());
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        ItemStack previous = killer.getItemInHand(hand);
+        List<Events.PlayerKilledEntity> credits = new ArrayList<>();
+        FEvents.listen(Events.PlayerKilledEntity.class, event -> credits.add(event));
+        try {
+            killer.setItemInHand(hand, new ItemStack(Items.IRON_SWORD));
+            killer.awardKillScore(zombie, killer.damageSources().playerAttack(killer));
+            killer.awardKillScore(zombie, killer.damageSources().generic());
+            check(credits.size() == 2 && credits.get(0).killer() == killer && credits.get(0).victim() == zombie
+                && credits.get(0).weapon().is(Items.IRON_SWORD) && credits.get(1).weapon().isEmpty(),
+                "vanilla kill credit exposes the weapon only on direct player kills");
+        } finally {
+            killer.setItemInHand(hand, previous);
+        }
+    }
+
+    private static void eventRules(ServerPlayer first, ServerPlayer second) {
+        ConfigValue<Boolean> enabled = FConfig.of(id("rules")).bool("wind");
+        enabled.set(false);
+        String effect = "eventtest:reserve";
+        ItemStack shield = new ItemStack(Items.SHIELD);
+        Events.ShieldBlocked block = new Events.ShieldBlocked(first, shield, 4, false);
+        float health = first.getHealth();
+        float max = first.getMaxHealth();
+        try {
+            FEvents.post(block);
+            check(Effects.level(first, effect) == 0, "disabled rule grants nothing");
+            enabled.set(true);
+            FEvents.post(new Events.ShieldBlocked(first, shield, 3, false));
+            FEvents.post(new Events.ShieldBlocked(first, ItemStack.EMPTY, 5, false));
+            check(Effects.level(first, effect) == 0, "threshold and shield tag both filter");
+            FEvents.post(block);
+            FEvents.post(block);
+            check(Effects.level(first, effect) == 1 && first.getMaxHealth() == max + 4
+                && first.getHealth() == health, "one stack, empty hearts, same-tick cooldown");
+            FEvents.post(new Events.ShieldBlocked(second, shield, 4, false));
+            check(Effects.level(second, effect) == 1, "cooldowns belong to individual recipients");
+            FEvents.post(new Events.QuestCompleted(first, id("reserve")));
+            check(Effects.level(first, effect) == 2, "a different rule shares the effect and stacks independently");
+        } finally {
+            enabled.reset();
+            Effects.remove(first, effect);
+            Effects.remove(second, effect);
+        }
+        check(first.getMaxHealth() == max, "removing the effect restores the original max health");
     }
 
     private static JsonObject obj(String json) {
