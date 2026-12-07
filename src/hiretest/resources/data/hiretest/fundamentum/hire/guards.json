@@ -1,0 +1,15 @@
+{
+  "faction": "hiretest:guild",
+  "name": "Guild guards",
+  "min_rank": "neutral",
+  "recruiters": { "entities": ["minecraft:villager"] },
+  "units": [ { "entity": "minecraft:vindicator", "count": 2, "equipment": { "mainhand": "minecraft:iron_axe" } } ],
+  "cost": {
+    "items": [ { "id": "minecraft:emerald", "count": 4 } ],
+    "use_rank_price": true,
+    "alternatives": [ { "xp": 1 } ]
+  },
+  "contract": { "term_days": 1, "on_end": "leave" },
+  "loyalty": { "gain": { "kill_enemy": 2, "gift": [ { "item": "minecraft:bread", "loyalty": 5 } ] } },
+  "limits": { "per_player": 3 }
+}

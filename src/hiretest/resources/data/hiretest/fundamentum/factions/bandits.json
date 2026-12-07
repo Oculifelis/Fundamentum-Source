@@ -1,0 +1,7 @@
+{
+  "name": "Test Bandits",
+  "members": ["minecraft:pillager"],
+  "min": -100, "max": 100,
+  "relations": { "hiretest:guild": "enemy" },
+  "ranks": [ { "id": "foe", "min": -100, "attitude": "hostile" } ]
+}

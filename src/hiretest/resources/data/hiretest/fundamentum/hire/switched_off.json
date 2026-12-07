@@ -1,0 +1,1 @@
+{ "faction": "hiretest:guild", "enabled": false, "units": [ { "entity": "minecraft:vindicator" } ] }

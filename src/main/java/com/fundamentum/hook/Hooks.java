@@ -6,9 +6,12 @@ import com.fundamentum.data.DataTables;
 import com.google.gson.JsonObject;
 import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -47,6 +50,7 @@ import org.jspecify.annotations.Nullable;
  * between. {@code air_seconds} above 0 lets a hook that reaches its range without meeting a block anchor in the air
  * there, for that many seconds. A texture replaces the hook and chain's, in the layout of
  * {@code fundamentum:textures/entity/hook/hook.png} (see {@link HookModel}). A latched player takes no fall damage.
+ * Other mods fire a hook with {@link #fire(ServerPlayer, Identifier)} and let go with {@link #release(Player)}.
  */
 public final class Hooks {
     /** One hook item's definition. */
@@ -79,6 +83,9 @@ public final class Hooks {
     /** Each player's hooks out, oldest first (server side). */
     private static final Map<UUID, List<HookEntity>> OUT = new ConcurrentHashMap<>();
 
+    /** Hooks fired from the hook slot; only these go when the slot is emptied (server side). */
+    private static final Set<HookEntity> FROM_SLOT = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
     /** The definition for a hook item, or null when it is not one. */
     public static @Nullable Def def(ItemStack stack) {
         return stack.isEmpty() ? null : HOOKS.get(BuiltInRegistries.ITEM.getKey(stack.getItem()));
@@ -108,17 +115,34 @@ public final class Hooks {
                 : Component.translatable("fundamentum.hook.unknown", stack.getHoverName()));
             return false;
         }
+        return fire(player, BuiltInRegistries.ITEM.getKey(stack.getItem()), true);
+    }
+
+    /** Fires a hook as the hook definition {@code defId} (a key of {@link #HOOKS}, normally a hook item's id), from anywhere, not only the hook slot. False when no such definition is loaded. */
+    public static boolean fire(ServerPlayer player, Identifier defId) {
+        return fire(player, defId, false);
+    }
+
+    /** {@code fromSlot} hooks let go when the hook slot is emptied; others stay until they end on their own. */
+    private static boolean fire(ServerPlayer player, Identifier defId, boolean fromSlot) {
+        Def def = HOOKS.get(defId);
+        if (def == null) {
+            return false;
+        }
         List<HookEntity> hooks = OUT.computeIfAbsent(player.getUUID(), u -> new ArrayList<>());
         hooks.removeIf(HookEntity::isRemoved);
         while (hooks.size() >= def.count()) {
             hooks.remove(0).discard();
         }
-        HookEntity hook = new HookEntity(player.level(), player, BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        HookEntity hook = new HookEntity(player.level(), player, defId);
         // From the body's middle toward the crosshair's point at full range, so it still lands where the player aims.
         Vec3 aim = player.getEyePosition().add(player.getLookAngle().scale(def.range()));
         hook.setDeltaMovement(aim.subtract(hook.position()).normalize().scale(def.shootSpeed()));
         player.level().addFreshEntity(hook);
         hooks.add(hook);
+        if (fromSlot) {
+            FROM_SLOT.add(hook);
+        }
         hook.playSound(SoundEvents.FISHING_BOBBER_THROW, 0.6F, 1.4F);
         return true;
     }
@@ -144,11 +168,20 @@ public final class Hooks {
         });
     }
 
-    /** A latched player takes no fall damage; taking the item out of the slot lets go. */
+    /** A latched player takes no fall damage; taking the item out of the slot lets go of the hooks it fired. */
     private static void tick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player && OUT.containsKey(player.getUUID())) {
             List<HookEntity> hooks = out(player);
-            if (hooks.isEmpty() || player.isPassenger() || player.tickCount % 10 == 0 && def(Slots.equipped(player, Slots.HOOK)) == null) {
+            if (!hooks.isEmpty() && player.tickCount % 10 == 0 && def(Slots.equipped(player, Slots.HOOK)) == null) {
+                hooks.removeIf(hook -> {
+                    if (FROM_SLOT.remove(hook)) {
+                        hook.discard();
+                        return true;
+                    }
+                    return false;
+                });
+            }
+            if (hooks.isEmpty() || player.isPassenger()) {
                 release(player);
             } else if (latched(player)) {
                 player.resetFallDistance();

@@ -1,0 +1,10 @@
+{
+  "stacking": "amplify",
+  "max_amplifier": 1,
+  "attributes": [
+    {
+      "attribute": "minecraft:max_health",
+      "amount": 4
+    }
+  ]
+}

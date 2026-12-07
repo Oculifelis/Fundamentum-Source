@@ -1,0 +1,77 @@
+{
+  "item": "fundamentum:example_flail_lash",
+  "physics": "links",
+  "material": "fundamentum:wood",
+  "kind": "fundamentum:single",
+  "damage": 3,
+  "parts": {
+    "base": "minecraft:item/stick",
+    "anchor": [
+      8,
+      10,
+      8
+    ],
+    "gravity": 0.06,
+    "air_damping": 0.5,
+    "links": [
+      {
+        "model": "minecraft:item/string",
+        "pivot": [
+          8,
+          0,
+          8
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "length": 3,
+        "mass": 1,
+        "stiffness": 180,
+        "damping": 10.7,
+        "rest_bend": 3,
+        "max_bend": 25
+      },
+      {
+        "model": "minecraft:item/string",
+        "pivot": [
+          8,
+          0,
+          8
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "length": 3,
+        "mass": 1,
+        "stiffness": 160,
+        "damping": 8.85,
+        "rest_bend": 4,
+        "max_bend": 30
+      }
+    ],
+    "head": {
+      "model": "minecraft:item/feather",
+      "pivot": [
+        8,
+        0,
+        8
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "length": 3,
+      "mass": 1,
+      "stiffness": 110,
+      "damping": 6.29,
+      "rest_bend": 6,
+      "max_bend": 35,
+      "hitbox": false
+    }
+  }
+}

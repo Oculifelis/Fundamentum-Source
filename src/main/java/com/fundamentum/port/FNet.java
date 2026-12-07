@@ -88,6 +88,12 @@ public final class FNet {
         return raw != null && raw.channel() != null && player.connection.hasChannel(type);
     }
 
+    /** True when the player's client can take this registered message class. */
+    public static boolean canReceive(ServerPlayer player, Class<?> type) {
+        Entry<?> e = BY_CLASS.get(type);
+        return e != null && canReceive(player, e.payloadType);
+    }
+
     /** Sends any payload to one player, skipping players whose client can't take it (see {@link #canReceive}). */
     public static void send(ServerPlayer player, CustomPacketPayload payload) {
         if (canReceive(player, payload.type())) PacketDistributor.sendToPlayer(player, payload);

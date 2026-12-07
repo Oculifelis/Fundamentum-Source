@@ -33,6 +33,7 @@ public final class Events {
         reg("machine_processed", MachineProcessed.class, false);
         reg("boss_spawned", BossSpawned.class, false);
         reg("boss_phase_changed", BossPhaseChanged.class, false);
+        reg("player_killed_entity", PlayerKilledEntity.class, false);
         reg("boss_killed", BossKilled.class, false);
         reg("entity_tamed", EntityTamed.class, true);
         reg("summon_created", SummonCreated.class, true);
@@ -104,6 +105,9 @@ public final class Events {
 
     /** A machine finished one operation ({@code recipe} may be null). */
     public record MachineProcessed(ServerLevel level, BlockPos pos, FId machine, FId recipe) { }
+
+    /** A vanilla-credited kill. The weapon is empty unless the player dealt the killing blow directly. */
+    public record PlayerKilledEntity(ServerPlayer killer, LivingEntity victim, ItemStack weapon) { }
 
     /** A boss started for the first time (not when it loads again with its chunk). */
     public record BossSpawned(LivingEntity boss, FId bossId) { }

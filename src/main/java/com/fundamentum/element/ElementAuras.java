@@ -31,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Auras: the elemental status a hit leaves on a creature, which later hits of another element react with (see
  * {@link ElementReactions}). Which hits leave one is data: the data map {@code fundamentum:element_aura} on damage types
- * ({@code data/<ns>/data_maps/damage_type/element_aura.json}, keys are damage types or {@code #tags}):
+ * ({@code data/fundamentum/data_maps/damage_type/element_aura.json}, keys are damage types or {@code #tags}):
  * <pre>{"values": {"#fundamentum:element/fire": {"aura": "#fundamentum:element/fire", "strength": 1, "duration": 120,
  *   "decay": 0, "max_stacks": 3, "min_damage": 0}}}</pre>
  * {@code aura} names the aura (default: the damage type itself), so every fire damage type can leave one shared fire
