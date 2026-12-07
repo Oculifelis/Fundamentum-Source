@@ -1,0 +1,6 @@
+{
+  "registry": "item",
+  "tag": "fundamentum:soul_fire_weapons",
+  "values": ["minecraft:stone_sword"],
+  "conditions": [{"type": "dimension", "id": "minecraft:the_nether"}]
+}

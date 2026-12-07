@@ -1,0 +1,6 @@
+{
+  "faction": "hiretest:guild",
+  "units": [ { "entity": "minecraft:vindicator" } ],
+  "cost": { "items": [ { "id": "minecraft:emerald", "count": 1 } ] },
+  "contract": { "term_days": 0, "upkeep": { "from": "pay_chest", "every_minutes": 1, "grace_minutes": 0, "cost": { "items": [ { "id": "minecraft:emerald", "count": 1 } ] } } }
+}

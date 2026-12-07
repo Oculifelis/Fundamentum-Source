@@ -24,6 +24,7 @@ public final class FundamentumClient {
         com.fundamentum.survival.client.SurvivalClient.init();
         com.fundamentum.dodge.client.DodgeClient.init();
         com.fundamentum.weight.client.WeightClient.init();
+        com.fundamentum.party.client.PartyClient.init();
         com.fundamentum.climate.Seasons.clientRefresh(com.fundamentum.port.FClimateClient::refreshTints);
     }
 }
