@@ -1,0 +1,1 @@
+{ "faction": "hiretest:guild", "unless_mods": ["minecraft"], "units": [ { "entity": "minecraft:vindicator" } ] }

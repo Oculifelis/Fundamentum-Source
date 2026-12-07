@@ -273,7 +273,8 @@ public final class Provoke {
     private static void draw(ServerPlayer p, FId faction, double r) {
         double r2 = r * r;
         for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r),
-            m -> m.isAlive() && m.distanceToSqr(p) <= r2 && Factions.isMember(m, faction) && m.canAttack(p))) {
+            m -> m.isAlive() && m.distanceToSqr(p) <= r2 && Factions.isMember(m, faction) && m.canAttack(p)
+            && !com.fundamentum.hire.Hiring.ownedBy(m, p))) {
             Claim c = CLAIMS.get(m);
             if (c != null) {
                 if (c.player() == p) continue;

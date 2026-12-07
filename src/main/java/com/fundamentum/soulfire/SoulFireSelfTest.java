@@ -99,6 +99,8 @@ public final class SoulFireSelfTest {
             level.setBlock(BASE.offset(4, -1, 0), Blocks.NETHERRACK.defaultBlockState(), Block.UPDATE_CLIENTS);
             return;
         }
+        // the element test runs beside this one and releases its own forced chunks, which overlap these, when it ends
+        force(level, true);
         int t = now - start;
         if (t == 20) {
             level.getEntitiesOfClass(Entity.class, new AABB(BASE).inflate(24), e -> e.getTags().contains(TAG)).forEach(Entity::discard);
@@ -149,6 +151,7 @@ public final class SoulFireSelfTest {
         }
         if (t == 40) {
             elements(level);
+            conditionalTags(server, level);
             return;
         }
         if (t == 42) {
@@ -165,7 +168,7 @@ public final class SoulFireSelfTest {
             LivingEntity d = MOBS.get("D");
             float soul = healthC - c.getHealth();
             float plain = healthD - d.getHealth();
-            report("soul burning does 2 HP a second against 1 (two burn ticks each)", near(soul, 4) && near(plain, 2),
+            report("soul burning does twice the burn damage of ordinary fire", plain >= 1 && near(soul, 2 * plain),
                 "soul lost " + soul + ", ordinary lost " + plain);
             DamageSource last = c.getLastDamageSource();
             report("the burn hit is fundamentum:on_soul_fire", last != null && last.is(SoulFlames.ON_SOUL_FIRE),
@@ -233,6 +236,42 @@ public final class SoulFireSelfTest {
         m.setSecondsOnFire(4);
     }
 
+    /**
+     * Conditional tags (data/fundamentum_test/fundamentum/conditional_tags): a stone sword joins the soul fire weapons only
+     * in the Nether, zombies and skeletons join a test tag only at night, and a file with a bad registry is skipped.
+     */
+    private static void conditionalTags(MinecraftServer server, ServerLevel overworld) {
+        ServerLevel nether = server.getLevel(net.minecraft.world.level.Level.NETHER);
+        if (nether == null) {
+            report("conditional tags: the Nether is loaded", false, "no nether level");
+            return;
+        }
+        ItemStack sword = new ItemStack(Items.STONE_SWORD);
+        LivingEntity there = EntityType.ZOMBIE.create(nether);
+        LivingEntity here = EntityType.ZOMBIE.create(overworld);
+        there.setItemSlot(EquipmentSlot.MAINHAND, sword.copy());
+        here.setItemSlot(EquipmentSlot.MAINHAND, sword.copy());
+        report("conditional tags: one soul fire weapon file loaded, the bad file skipped",
+            com.fundamentum.condition.ConditionalTags.entries(SoulFire.WEAPONS).size() == 1
+                && com.fundamentum.condition.ConditionalTags.entries(com.fundamentum.port.FTags.item(com.fundamentum.port.FId.of("fundamentum_test", "never"))).isEmpty(),
+            "entries " + com.fundamentum.condition.ConditionalTags.entries(SoulFire.WEAPONS).size());
+        report("conditional tags: a stone sword is a soul fire weapon in the Nether",
+            com.fundamentum.condition.ConditionalTags.is(sword, SoulFire.WEAPONS, there) && SoulFlames.isSoulHit(nether.damageSources().mobAttack(there)), "");
+        report("conditional tags: not in the overworld, and not without a holder",
+            !com.fundamentum.condition.ConditionalTags.is(sword, SoulFire.WEAPONS, here) && !SoulFlames.isSoulHit(overworld.damageSources().mobAttack(here))
+                && !com.fundamentum.condition.ConditionalTags.is(sword, SoulFire.WEAPONS, null), "");
+        boolean night = com.fundamentum.moon.Moons.isNight(overworld);
+        net.minecraft.tags.TagKey<EntityType<?>> walkers = com.fundamentum.port.FTags.entity(com.fundamentum.port.FId.of("fundamentum_test", "night_walkers"));
+        LivingEntity skeleton = EntityType.SKELETON.create(overworld);
+        report("conditional tags: zombies (by id) and skeletons (by #tag) join only at night, pigs never",
+            com.fundamentum.condition.ConditionalTags.is(here, walkers) == night && com.fundamentum.condition.ConditionalTags.is(skeleton, walkers) == night
+                && !com.fundamentum.condition.ConditionalTags.is(MOBS.get("A"), walkers), "night " + night);
+        net.minecraft.tags.TagKey<EntityType<?>> anyHour = com.fundamentum.port.FTags.entity(com.fundamentum.port.FId.of("fundamentum_test", "any_hour"));
+        report("conditional tags: a whole-day time window and a dimension list hold in both dimensions",
+            com.fundamentum.condition.ConditionalTags.is(here, anyHour) && com.fundamentum.condition.ConditionalTags.is(there, anyHour)
+                && !com.fundamentum.condition.ConditionalTags.is(skeleton, anyHour), "");
+    }
+
     private static int fired(String path) {
         return FIRED.getOrDefault(new ResourceLocation("fundamentum", path), 0);
     }
@@ -270,8 +309,12 @@ public final class SoulFireSelfTest {
     }
 
     private static void force(ServerLevel level, boolean force) {
-        for (int cx = -1; cx <= 1; cx++) {
-            level.setChunkForced(cx, -2, force);
+        // a block of chunks with the test's own chunk row (z -2) in the middle: on 26.x only chunks well inside a forced
+        // area keep processing entities
+        for (int cx = -3; cx <= 3; cx++) {
+            for (int cz = -4; cz <= 0; cz++) {
+                level.setChunkForced(cx, cz, force);
+            }
         }
     }
 

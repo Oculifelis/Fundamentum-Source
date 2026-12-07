@@ -1,0 +1,9 @@
+{
+  "event": "fundamentum:quest_completed",
+  "recipient": "player",
+  "where": {
+    "quest": "eventtest:reserve"
+  },
+  "effect": "eventtest:reserve",
+  "duration_ticks": 100
+}

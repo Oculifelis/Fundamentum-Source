@@ -1,0 +1,6 @@
+{
+  "models": [
+    "minecraft:item/string",
+    "minecraft:item/feather"
+  ]
+}

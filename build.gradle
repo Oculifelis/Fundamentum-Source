@@ -106,6 +106,11 @@ minecraft {
                 property 'fundamentum.configtest', 'true'
                 workingDirectory project.file('run-configtest')
             }
+            // gradlew runServer -Ppartytest: parties, groups, sharing, away rows, downed and dead (party/PartySelfTest), stops the server when done
+            if (project.hasProperty('partytest')) {
+                property 'fundamentum.partytest', 'true'
+                workingDirectory project.file('run-partytest')
+            }
             // gradlew runServer -Peventtest: ecosystem events, the loader bus and the advancement trigger (event/EventSelfTest), stops the server when done
             if (project.hasProperty('eventtest')) {
                 property 'fundamentum.eventtest', 'true'
@@ -185,6 +190,11 @@ minecraft {
             if (project.hasProperty('combattest')) {
                 property 'fundamentum.combattest', 'true'
                 workingDirectory project.file('run-combattest')
+            }
+            // gradlew runServer -Phiretest: offers, mod gates, locks, costs, orders, targets, loyalty, the four upkeep models, term end, saving (hire/HireSelfTest), stops the server when done
+            if (project.hasProperty('hiretest')) {
+                property 'fundamentum.hiretest', 'true'
+                workingDirectory project.file(project.findProperty('hiredir') ?: 'run-hiretest')
             }
             // gradlew runServer -Ptraittest: weapon traits, weapon types, assignments, every effect and condition, reload (trait/TraitSelfTest), stops the server when done
             if (project.hasProperty('traittest')) {
@@ -425,6 +435,12 @@ if (project.hasProperty('slottest')) {
     sourceSets.main.resources.srcDir 'src/slottest/resources'
 }
 
+// The party test's code and data, only in -Ppartytest runs
+if (project.hasProperty('partytest')) {
+    sourceSets.main.java.srcDir 'src/partytest/java'
+    sourceSets.main.resources.srcDir 'src/partytest/resources'
+}
+
 // The event test's code and data, only in -Peventtest runs
 if (project.hasProperty('eventtest')) {
     sourceSets.main.java.srcDir 'src/eventtest/java'
@@ -530,6 +546,11 @@ if (project.hasProperty('factiontest')) {
     sourceSets.main.java.srcDir 'src/factiontest/java'
     sourceSets.main.resources.srcDir 'src/factiontest/resources'
 }
+// The hiring test's code and data, only in -Phiretest runs
+if (project.hasProperty('hiretest')) {
+    sourceSets.main.java.srcDir 'src/hiretest/java'
+    sourceSets.main.resources.srcDir 'src/hiretest/resources'
+}
 
 // The script test's code and data, only in -Pscripttest runs
 if (project.hasProperty('scripttest')) {
@@ -607,7 +628,7 @@ publishing {
     }
     repositories {
         // -Pfundamentum_publish_repo=<dir> publishes elsewhere (a worktree's own repo/)
-        maven { url = project.findProperty('fundamentum_publish_repo') ?: layout.buildDirectory.dir("repo").get().asFile }
+        maven { url = project.findProperty('fundamentum_publish_repo') ?: 'H:/AI_MC_Modding/Fundamentum/repo' }
     }
 }
 

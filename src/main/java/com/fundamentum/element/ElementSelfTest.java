@@ -207,6 +207,10 @@ public final class ElementSelfTest {
         ElementAffinities.Result zombie = ElementAffinities.resolve(mob(14),
             new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(SharedDamage.HOLY)));
         report("undead tag: zombies are weak to holy (-0.5)", near(zombie.resistance(), -0.5f), "resistance " + zombie.resistance());
+        // A data map file under another namespace (data/fundamentum_test/data_maps/...): the 1.20.1 stand-in still reads it
+        // (and logs a warning); NeoForge reads only data/fundamentum/... (see the NeoForge trees' copy of this check)
+        boolean chicken = ElementAffinities.ENTITY.get(EntityType.CHICKEN.builtInRegistryHolder()) != null;
+        report("1.20.1 reads an element_affinity file under another namespace (and warns)", chicken, "chicken entry " + chicken);
     }
 
     private static void loops(ServerLevel level) {

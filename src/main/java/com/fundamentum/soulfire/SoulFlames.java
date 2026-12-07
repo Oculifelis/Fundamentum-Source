@@ -157,12 +157,12 @@ public final class SoulFlames {
             return true;
         }
         Entity direct = source.getDirectEntity();
-        if (direct != null && direct != source.getEntity() && direct.getType().is(SoulFire.PROJECTILES)) {
+        if (direct != null && direct != source.getEntity() && com.fundamentum.condition.ConditionalTags.is(direct, SoulFire.PROJECTILES)) {
             return true;
         }
         // 1.20.1 has no weapon on a damage source: a melee hit is the attacker's main hand
         ItemStack weapon = source.getEntity() instanceof LivingEntity attacker && direct == attacker ? attacker.getMainHandItem() : null;
-        return weapon != null && weapon.is(SoulFire.WEAPONS);
+        return weapon != null && com.fundamentum.condition.ConditionalTags.is(weapon, SoulFire.WEAPONS, source.getEntity());
     }
 
     private static void hit(LivingDamageEvent event) {

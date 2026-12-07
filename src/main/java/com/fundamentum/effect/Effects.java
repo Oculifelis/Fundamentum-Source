@@ -448,6 +448,7 @@ public final class Effects {
         }
         a.appliedModifiers = def.attributes().size();
         a.appliedLevel = level;
+        clampHealth(entity);
     }
 
     private static void removeAttributes(LivingEntity entity, ActiveEffect a, @Nullable EffectDefinition def) {
@@ -459,6 +460,12 @@ public final class Effects {
             }
         }
         a.appliedModifiers = 0;
+        clampHealth(entity);
+    }
+
+    // 1.20.1 does not clamp current health when a max-health attribute modifier goes away.
+    private static void clampHealth(LivingEntity entity) {
+        if (entity.getHealth() > entity.getMaxHealth()) entity.setHealth(entity.getMaxHealth());
     }
 
     private static void removeById(LivingEntity entity, ResourceLocation id) {

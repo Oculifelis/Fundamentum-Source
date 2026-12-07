@@ -129,7 +129,8 @@ public final class Port {
                 List<JsonElement> copies = new ArrayList<>();
                 for (Resource r : entry.getValue()) {
                     try (Reader reader = r.openAsReader()) {
-                        copies.add(JsonParser.parseReader(reader));
+                        JsonElement json = JsonParser.parseReader(reader);
+                        if (com.fundamentum.data.ModGates.passes(json)) copies.add(json);
                     } catch (Exception ex) {
                         LOG.error("Could not read {} from {}: {}", entry.getKey(), r.sourcePackId(), ex.toString());
                     }

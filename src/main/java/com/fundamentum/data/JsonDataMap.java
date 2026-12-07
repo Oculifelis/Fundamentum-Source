@@ -27,8 +27,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The 1.20.1 stand-in for a NeoForge data map: 1.20.1 has none, so Fundamentum reads the same files itself, in the same
- * shape and at the same path, so one datapack serves both versions. For {@code fundamentum:element_aura} on damage types
- * that is {@code data/<any ns>/data_maps/damage_type/element_aura.json}:
+ * shape and at the same path, so one datapack serves both versions. NeoForge reads a map only under its own namespace
+ * ({@code data/fundamentum/...}); files under other namespaces are still read here, with a warning. For {@code fundamentum:element_aura} on damage types
+ * that is {@code data/fundamentum/data_maps/damage_type/element_aura.json}:
  * <pre>{"replace": false, "values": {"minecraft:magic": {...}, "#fundamentum:element/fire": {...}}, "remove": ["minecraft:drown"]}</pre>
  * Every pack's file is read, lowest pack first; a later pack's entry for the same key wins, {@code "replace": true}
  * drops what the packs below said, and {@code remove} drops keys. A value may also be written
@@ -107,6 +108,11 @@ public final class JsonDataMap<R, T> {
             for (String namespace : manager.getNamespaces()) {
                 ResourceLocation file = file(namespace);
                 for (Resource resource : manager.getResourceStack(file)) {
+                    if (!namespace.equals(JsonDataMap.this.id.getNamespace())) {
+                        // NeoForge reads a data map only under its own namespace: still read it here, and name the right path
+                        LOG.warn("data map {}: {} from {} is only read on 1.20.1 (NeoForge ignores it); move it to {}",
+                            JsonDataMap.this.id, file, resource.sourcePackId(), file(JsonDataMap.this.id.getNamespace()));
+                    }
                     try (Reader reader = resource.openAsReader()) {
                         JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
                         if (root.has("replace") && root.get("replace").getAsBoolean()) {
