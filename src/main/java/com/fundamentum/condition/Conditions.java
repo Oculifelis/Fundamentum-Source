@@ -1,7 +1,12 @@
 package com.fundamentum.condition;
 
+import com.fundamentum.config.ConfigEntry;
+import com.fundamentum.config.FConfig;
 import com.fundamentum.event.EventTrigger;
+import com.fundamentum.moon.Moons;
+import com.fundamentum.port.FClimate;
 import com.fundamentum.port.FId;
+import com.fundamentum.port.FTime;
 import com.fundamentum.port.FVanilla;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -13,6 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,7 +33,11 @@ import org.slf4j.LoggerFactory;
  * {"type": "stat", "id": "mymod:strength", "min": 5, "max": 20}    a Fundamentum stat in range (either end optional)
  * {"type": "advancement", "id": "minecraft:story/mine_stone"}       the player has the advancement
  * {"type": "item", "id": "minecraft:diamond", "count": 3}           the player carries the item (count optional)
+ * {"type": "mod_loaded", "mod": "arsmoriendi"}                     the mod is loaded ("mods": [...] for several, all needed)
  * {"type": "vanilla_stat", "stat": "minecraft:custom", "value": "minecraft:jump", "min": 10}
+ * {"type": "dimension", "id": "minecraft:the_nether"}             the entity is in that dimension ("ids": [...] for any of several)
+ * {"type": "time", "period": "night"}                             night (moon phases included) or "day"
+ * {"type": "time", "min": 13000, "max": 23000}                     time of day in range (min above max wraps past midnight)
  * {"type": "all", "of": [...]}, {"type": "any", "of": [...]}, {"type": "not", "of": {...}}
  * </pre>
  *
@@ -38,8 +49,15 @@ public final class Conditions {
 
     private static final Logger LOG = LoggerFactory.getLogger("Fundamentum");
 
-    /** What a condition is checked against: the entity (often a player) and, for item conditions, a stack. */
-    public record Context(LivingEntity entity, ItemStack stack) {
+    /**
+     * What a condition is checked against: the entity (often a player), for item conditions a stack, and the level for
+     * world conditions (dimension, time). The entity may be null when only the level matters.
+     */
+    public record Context(@Nullable LivingEntity entity, ItemStack stack, @Nullable Level level) {
+        public Context(@Nullable LivingEntity entity, ItemStack stack) {
+            this(entity, stack, entity == null ? null : entity.level());
+        }
+
         public static Context of(LivingEntity entity) {
             return new Context(entity, ItemStack.EMPTY);
         }
@@ -63,6 +81,13 @@ public final class Conditions {
         register("all", (j, c) -> all(j.get("of"), c));
         register("any", (j, c) -> any(j.get("of"), c));
         register("not", (j, c) -> !test(j.get("of"), c));
+        register("server_setting", (j, c) -> {
+            FConfig config = FConfig.of(j.get("config").getAsString());
+            String key = j.get("key").getAsString();
+            ConfigEntry entry = config.entry(key);
+            return entry != null && entry.type() == ConfigEntry.Type.BOOL && entry.side() == FConfig.Side.SERVER
+                && config.bool(key).get();
+        });
         register("advancement", (j, c) -> {
             ServerPlayer p = c.player();
             FId id = id(j, "id");
@@ -79,12 +104,39 @@ public final class Conditions {
             }
             return have >= want;
         });
+        register("mod_loaded", (j, c) -> {
+            java.util.List<String> mods = com.fundamentum.data.ModGates.ids(j.has("mod") ? j.get("mod") : j.get("mods"));
+            if (mods.isEmpty()) return false;
+            for (String m : mods) {
+                if (!FVanilla.modLoaded(m)) return false;
+            }
+            return true;
+        });
         register("vanilla_stat", (j, c) -> {
             ServerPlayer p = c.player();
             FId type = id(j, "stat");
             FId value = id(j, "value");
             if (p == null || type == null || value == null) return false;
             return inRange(FVanilla.statValue(p, type, value), j);
+        });
+        register("dimension", (j, c) -> {
+            if (c.level() == null) return false;
+            String here = FClimate.dimensionId(c.level()).toString();
+            for (String id : com.fundamentum.data.ModGates.ids(j.has("id") ? j.get("id") : j.get("ids"))) {
+                if (here.equals(id.indexOf(':') < 0 ? "minecraft:" + id : id)) return true;
+            }
+            return false;
+        });
+        register("time", (j, c) -> {
+            if (c.level() == null) return false;
+            if (j.has("period")) {
+                String period = j.get("period").getAsString();
+                boolean night = Moons.isNight(c.level());
+                return period.equals("night") ? night : period.equals("day") && !night;
+            }
+            long min = j.has("min") ? j.get("min").getAsLong() : 0;
+            long max = j.has("max") ? j.get("max").getAsLong() : 23999;
+            return ConditionalTagSpec.inWindow(FTime.dayTime(c.level()), min, max);
         });
     }
 

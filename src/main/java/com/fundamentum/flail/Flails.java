@@ -147,6 +147,21 @@ public final class Flails {
         return stack.isEmpty() ? null : spec(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
+    /**
+     * True when the flail takes over left click and use: every flail but one whose head has {@code hitbox: false}, which
+     * keeps the item's own attack and use.
+     */
+    public static boolean takesInput(ItemStack stack) {
+        FlailSpec spec = spec(stack);
+        return spec != null && spec.headHits;
+    }
+
+    /** The flail whose hit effects ride on a plain attack with this stack: none for a head with no hitbox. */
+    private static @Nullable FlailSpec hitSpec(ItemStack stack) {
+        FlailSpec spec = spec(stack);
+        return spec != null && spec.headHits ? spec : null;
+    }
+
     public static @Nullable FlailSpec spec(ResourceLocation item) {
         return specs().get(item);
     }
@@ -271,6 +286,9 @@ public final class Flails {
     /** Use went down or up with a flail in hand. */
     public static void use(ServerPlayer player, boolean down) {
         ItemStack stack = player.getMainHandItem();
+        if (!takesInput(stack)) {
+            return;
+        }
         State s = state(player, stack);
         if (s == null) {
             return;
@@ -365,6 +383,9 @@ public final class Flails {
             int n = sim.points[h].length;
             for (int i = spec.chainHits ? 1 : n - 1; i < n; i++) {
                 boolean chain = i < n - 1;
+                if (!chain && !spec.headHits) {
+                    continue;
+                }
                 double speed = sim.speed(h, i);
                 if (speed < MIN_HIT_SPEED) {
                     continue;
@@ -459,7 +480,7 @@ public final class Flails {
             return;
         }
         ItemStack stack = player.getMainHandItem();
-        FlailSpec spec = DEALING.get() != null ? DEALING.get() : spec(stack);
+        FlailSpec spec = DEALING.get() != null ? DEALING.get() : hitSpec(stack);
         if (spec == null) {
             return;
         }
@@ -496,7 +517,7 @@ public final class Flails {
         if (!(event.getSource().getEntity() instanceof ServerPlayer player) || event.getSource().getDirectEntity() != player) {
             return;
         }
-        FlailSpec spec = DEALING.get() != null ? DEALING.get() : spec(player.getMainHandItem());
+        FlailSpec spec = DEALING.get() != null ? DEALING.get() : hitSpec(player.getMainHandItem());
         if (spec != null && spec.armorPierce > 0) {
             float keep = (float) (1.0 - spec.armorPierce);
             event.addReductionModifier(DamageContainer.Reduction.ARMOR, (container, reduction) -> reduction * keep);
@@ -611,7 +632,7 @@ public final class Flails {
         FLAILS.onLoad(t -> invalidate());
         MATERIALS.onLoad(t -> invalidate());
         KINDS.onLoad(t -> invalidate());
-        Triggers.register(stack -> spec(stack) != null && MeleeDriver.fallback(stack), new Triggers.Handler() {
+        Triggers.register(stack -> takesInput(stack) && MeleeDriver.fallback(stack), new Triggers.Handler() {
             @Override
             public void press(ServerPlayer player, ItemStack stack) {
                 swing(player);

@@ -43,6 +43,9 @@ import org.slf4j.LoggerFactory;
 public final class HudLayerRenderer {
     private static final Logger LOG = LoggerFactory.getLogger("fundamentum");
     private static final Map<ResourceLocation, Element> ELEMENTS = new ConcurrentHashMap<>();
+    /** Element -> the element it is kept under while both are at their default spot ({@link #below}). */
+    private static final Map<ResourceLocation, ResourceLocation> BELOW = new ConcurrentHashMap<>();
+    private static final int GAP = 3;
     /** The vanilla boss bars, as an element the editor can move. */
     public static final ResourceLocation BOSS_BARS = ResourceLocation.fromNamespaceAndPath("fundamentum", "boss_bars");
     private static final int BOSS_W = 182;
@@ -98,6 +101,29 @@ public final class HudLayerRenderer {
         ELEMENTS.put(id, new Element(drawer, width, height, true));
     }
 
+    /**
+     * Keeps {@code id} under {@code above}: while both still sit at their default places and those are the same spot,
+     * {@code id} moves down by the height {@code above} shows now, so the two never draw over each other. Once the
+     * player moves either one in the editor, each goes where it was placed.
+     */
+    public static void below(ResourceLocation id, ResourceLocation above) {
+        BELOW.put(id, above);
+    }
+
+    /** {@code at} moved under the element {@code id} is kept below, if that one shows in the same default spot. */
+    private static int[] stacked(ResourceLocation id, HudLayout.Placement p, int[] at) {
+        ResourceLocation above = BELOW.get(id);
+        if (above == null || HudLayout.changed(id.toString()) || HudLayout.changed(above.toString())
+            || !HudLayers.enabled(above) || HudLayers.hideAll()) return at;
+        Element e = ELEMENTS.get(above);
+        HudLayout.Placement q = HudLayout.get(above.toString());
+        if (e == null || !e.sized() || q.anchor() != p.anchor() || q.x() != p.x() || q.y() != p.y()) return at;
+        int w = e.width().getAsInt();
+        int h = e.height().getAsInt();
+        if (w <= 0 || h <= 0) return at;
+        return new int[] {at[0], at[1] + (int) Math.ceil(h * q.scale()) + GAP};
+    }
+
     /** Whether the layer has its own box (false: it draws in screen space). */
     public static boolean isSized(ResourceLocation id) {
         Element e = ELEMENTS.get(id);
@@ -147,7 +173,7 @@ public final class HudLayerRenderer {
             w = 40;
             h = 10;
         }
-        int[] at = HudLayout.place(p, guiW, guiH, w, h, hotbarX(guiW));
+        int[] at = stacked(id, p, HudLayout.place(p, guiW, guiH, w, h, hotbarX(guiW)));
         return new int[] {at[0], at[1], (int) Math.ceil(w * p.scale()), (int) Math.ceil(h * p.scale())};
     }
 
@@ -220,7 +246,7 @@ public final class HudLayerRenderer {
                 int w = e.width().getAsInt();
                 int h = e.height().getAsInt();
                 if (w <= 0 || h <= 0) continue;
-                at = HudLayout.place(p, guiW, guiH, w, h, hotbarX(guiW));
+                at = stacked(id, p, HudLayout.place(p, guiW, guiH, w, h, hotbarX(guiW)));
             }
             g.pose().pushPose();
             try {

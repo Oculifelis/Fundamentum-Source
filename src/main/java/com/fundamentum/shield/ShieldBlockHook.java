@@ -29,7 +29,7 @@ final class ShieldBlockHook {
         ItemStack shield = Shields.blockingStack(user);
         ShieldStats stats = shield == null ? null : Shields.stats(shield);
         boolean inWindow = stats != null && Shields.parryTiming(user, stats);
-        ShieldBlockEvent.Pre pre = new ShieldBlockEvent.Pre(user, event.getDamageSource(), shield == null ? ItemStack.EMPTY : shield,
+        ShieldBlockEvent.Pre pre = new ShieldBlockEvent.Pre(user, event.getDamageSource(), shield == null ? user.getUseItem() : shield,
             event.getBlockedDamage(), inWindow);
         NeoForge.EVENT_BUS.post(pre);
         if (pre.isCanceled()) {
