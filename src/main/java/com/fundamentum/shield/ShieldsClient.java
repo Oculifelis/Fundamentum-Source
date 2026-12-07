@@ -42,7 +42,10 @@ public final class ShieldsClient {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** Every shield texture ({@code <ns>:<name>}) an item model has asked for since the game started. */
     public static final Set<Identifier> BAKED = ConcurrentHashMap.newKeySet();
-    /** Those of them with a picture missing from the shield atlas: they draw as the magenta and black missing texture. */
+    /**
+     * Those of them with a picture missing from the shield atlas, found at their first draw: they draw as the magenta and
+     * black missing texture.
+     */
     public static final Set<Identifier> MISSING = ConcurrentHashMap.newKeySet();
 
     @SubscribeEvent
@@ -56,13 +59,25 @@ public final class ShieldsClient {
         private final ShieldModel model;
         private final SpriteId base;
         private final SpriteId plain;
+        private final Identifier texture;
+        private volatile boolean checked;
 
         Renderer(SpriteGetter sprites, ShieldModel model, Identifier texture) {
             this.sprites = sprites;
             this.model = model;
             this.base = Sheets.SHIELD_MAPPER.apply(texture);
             this.plain = Sheets.SHIELD_MAPPER.apply(texture.withSuffix("_nopattern"));
+            this.texture = texture;
             BAKED.add(texture);
+        }
+
+        /**
+         * Logs a picture missing from the shield atlas, once per bake, at the first draw. Item models bake while the
+         * atlases are still being stitched (on the first load the shield atlas is not even there yet), so the sprites
+         * can only be looked up once something is drawn.
+         */
+        private void checkPictures() {
+            checked = true;
             for (SpriteId sprite : new SpriteId[] {base, plain}) {
                 if (sprites.get(sprite).contents().name().equals(MissingTextureAtlasSprite.getLocation())) {
                     MISSING.add(texture);
@@ -80,6 +95,9 @@ public final class ShieldsClient {
         @Override
         public void submit(@Nullable DataComponentMap components, PoseStack poseStack, SubmitNodeCollector collector,
             int light, int overlay, boolean foil, int outline) {
+            if (!checked) {
+                checkPictures();
+            }
             BannerPatternLayers patterns = components != null
                 ? components.getOrDefault(DataComponents.BANNER_PATTERNS, BannerPatternLayers.EMPTY) : BannerPatternLayers.EMPTY;
             DyeColor color = components != null ? components.get(DataComponents.BASE_COLOR) : null;

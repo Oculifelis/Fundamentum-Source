@@ -26,9 +26,11 @@ public abstract class QuadEmissionMixin {
     @Mutable
     private RenderType itemRenderType;
 
-    @Inject(method = "<init>", at = @At("RETURN"), require = 0)
+    // The canonical constructor (with NeoForge's ambientOcclusion flag) is the one MaterialInfo.of and every other
+    // path ends in; a bare "<init>" with a handler shaped like the old 6-argument constructor never ran there.
+    @Inject(method = "<init>(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lnet/minecraft/client/renderer/rendertype/RenderType;IZIZ)V", at = @At("RETURN"), require = 0)
     private void fundamentum$unlitWhenEmissive(TextureAtlasSprite sprite, ChunkSectionLayer layer, RenderType itemRenderType, int tintIndex,
-                                              boolean shade, int lightEmission, CallbackInfo ci) {
+                                              boolean shade, int lightEmission, boolean ambientOcclusion, CallbackInfo ci) {
         if (lightEmission >= 15) {
             this.itemRenderType = WhipShaders.unlit(sprite.atlasLocation(), itemRenderType.hasBlending());
         }

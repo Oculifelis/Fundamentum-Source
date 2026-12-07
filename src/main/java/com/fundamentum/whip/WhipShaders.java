@@ -5,7 +5,6 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.EnumMap;
@@ -54,9 +53,13 @@ public final class WhipShaders {
                 .withSampler("Sampler0")
                 .withCull(false)
                 .withVertexFormat(DefaultVertexFormat.ENTITY, VertexFormat.Mode.QUADS);
+            // 26.x: a pipeline has no depth test unless it names one, and the test runs the version's own way (reversed
+            // from 26.2), so both come from DepthStencilState.DEFAULT
             if (!opaque) {
                 b.withColorTargetState(new ColorTargetState(add ? BlendFunction.LIGHTNING : BlendFunction.TRANSLUCENT))
-                    .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false));
+                    .withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false));
+            } else {
+                b.withDepthStencilState(DepthStencilState.DEFAULT);
             }
             PIPELINES.put(fx, b.build());
             TYPES.put(fx, new ConcurrentHashMap<>());
@@ -73,13 +76,15 @@ public final class WhipShaders {
             .withShaderDefine("NO_OVERLAY")
             .withShaderDefine("NO_CARDINAL_LIGHTING")
             .withSampler("Sampler0")
-            .withVertexFormat(DefaultVertexFormat.ENTITY, VertexFormat.Mode.QUADS);
+            .withVertexFormat(DefaultVertexFormat.ENTITY, VertexFormat.Mode.QUADS)
+            // 26.x: a pipeline has no depth test unless it names one, and glowing faces showed through walls
+            .withDepthStencilState(DepthStencilState.DEFAULT);
     }
 
     /** Additive, no depth write, both faces: the halo round glowing cords and parts, and {@link #additive} lines. */
     private static final RenderPipeline HALO = unlit("whip_halo").withCull(false)
         .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
-        .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false)).build();
+        .withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false)).build();
     /** Opaque cutout, unlit: an item model face with light_emission 15, a style's glowing 3D part. */
     private static final RenderPipeline UNLIT_CUTOUT = unlit("unlit_cutout").withShaderDefine("ALPHA_CUTOUT", 0.1F).build();
     private static final RenderPipeline UNLIT_TRANSLUCENT = unlit("unlit_translucent").withShaderDefine("ALPHA_CUTOUT", 0.01F)
@@ -143,9 +148,9 @@ public final class WhipShaders {
     public static RenderType unlit(Identifier texture, boolean translucent) {
         return translucent
             ? UNLIT_SORTED.computeIfAbsent(texture, t -> RenderType.create("fundamentum_unlit_translucent",
-                textured(UNLIT_TRANSLUCENT, t).sortOnUpload().createRenderSetup()))
+                textured(UNLIT_TRANSLUCENT, t).sortOnUpload().setOutline(RenderSetup.OutlineProperty.AFFECTS_OUTLINE).createRenderSetup()))
             : UNLIT.computeIfAbsent(texture, t -> RenderType.create("fundamentum_unlit_cutout",
-                textured(UNLIT_CUTOUT, t).createRenderSetup()));
+                textured(UNLIT_CUTOUT, t).setOutline(RenderSetup.OutlineProperty.AFFECTS_OUTLINE).createRenderSetup()));
     }
 
     /** Additive light with any texture (1.25.3): no depth write, both faces, unlit. See {@link Emissive#additive}. */
