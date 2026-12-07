@@ -81,6 +81,7 @@ public final class MobGoals {
     private static volatile List<Entry> entries = List.of();
     private static final List<FactionHook> FACTION_HOOKS = new CopyOnWriteArrayList<>();
     private static volatile FactionHook baseFactions;
+    private static volatile FactionHook topFactions;
     private static final FactionHook FACTIONS = new FactionHook() {
         @Override
         public boolean hostile(Mob self, LivingEntity other) {
@@ -177,7 +178,18 @@ public final class MobGoals {
         baseFactions = hook;
     }
 
-    /** The combined rule the goals use: every added hook, newest first, then the data factions, then the default. */
+    /**
+     * The top rule, asked before every added hook: Fundamentum's faction provoke, so a provoked member turns on its
+     * player whatever other hooks say. Not for other mods.
+     */
+    public static void setTopFactions(FactionHook hook) {
+        topFactions = hook;
+    }
+
+    /**
+     * The combined rule the goals use: the provoke rule, every added hook, newest first, then the data factions, then
+     * the default.
+     */
     public static FactionHook factions() {
         return FACTIONS;
     }
@@ -196,6 +208,11 @@ public final class MobGoals {
     }
 
     private static FactionHook.Answer askHooks(Mob self, LivingEntity other, boolean hostile) {
+        FactionHook top = topFactions;
+        if (top != null) {
+            FactionHook.Answer a = hostile ? top.hostility(self, other) : top.alliance(self, other);
+            if (a != null && a != FactionHook.Answer.PASS) return a;
+        }
         for (FactionHook h : FACTION_HOOKS) {
             FactionHook.Answer a = hostile ? h.hostility(self, other) : h.alliance(self, other);
             if (a != null && a != FactionHook.Answer.PASS) return a;
