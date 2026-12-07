@@ -25,13 +25,28 @@ public abstract class QuadEmissionMixin {
     @Final
     @Mutable
     private RenderType itemRenderType;
+    @Shadow
+    @Final
+    @Mutable
+    private RenderType itemGlintRenderType;
+    @Shadow
+    @Final
+    @Mutable
+    private RenderType itemGlintSpecialRenderType;
 
-    @Inject(method = "<init>", at = @At("RETURN"), require = 0)
+    // The canonical constructor (with NeoForge's ambientOcclusion flag) is the one MaterialInfo.of and every other
+    // path ends in; a bare "<init>" with a handler shaped like the old 6-argument constructor never ran there.
+    @Inject(method = "<init>(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;Lnet/minecraft/client/renderer/rendertype/RenderType;Lnet/minecraft/client/renderer/rendertype/RenderType;Lnet/minecraft/client/renderer/rendertype/RenderType;ILnet/minecraft/core/Direction;IZ)V", at = @At("RETURN"), require = 0)
     private void fundamentum$unlitWhenEmissive(TextureAtlasSprite sprite, ChunkSectionLayer layer, RenderType itemRenderType,
                                               RenderType itemGlintRenderType, RenderType itemGlintSpecialRenderType, int tintIndex,
-                                              net.minecraft.core.Direction shadeDirectionOverride, int lightEmission, CallbackInfo ci) {
+                                              net.minecraft.core.Direction shadeDirectionOverride, int lightEmission, boolean ambientOcclusion,
+                                              CallbackInfo ci) {
         if (lightEmission >= 15) {
-            this.itemRenderType = WhipShaders.unlit(sprite.atlasLocation(), itemRenderType.hasBlending());
+            boolean translucent = itemRenderType.hasBlending();
+            this.itemRenderType = WhipShaders.unlit(sprite.atlasLocation(), translucent);
+            // 26.3 draws a foiled item's faces through the glint types instead, in one pass, so they need the unlit glint
+            this.itemGlintRenderType = WhipShaders.unlitGlint(sprite.atlasLocation(), translucent, false);
+            this.itemGlintSpecialRenderType = WhipShaders.unlitGlint(sprite.atlasLocation(), translucent, true);
         }
     }
 }
