@@ -48,6 +48,7 @@ final class FlailSelfTest {
     private static List<Case> cases() {
         Item pendulum = item("example_flail_pendulum"), links = item("example_flail_links"), launch = item("example_flail_launch");
         Item hybrid = item("example_flail_hybrid"), scythe = item("example_scythe");
+        Item parts = item("example_flail_parts"), lash = item("example_flail_lash");
         Check hurt = (p, z, before) -> z.getHealth() < before || !z.isAlive() ? null : "not hurt, health " + z.getHealth();
         return List.of(
             new Case("pendulum flail swing hits and sets alight (molten)", pendulum, 1.5, 30, (p, t) -> {
@@ -58,6 +59,33 @@ final class FlailSelfTest {
             new Case("links flail swing hits", links, 1.8, 30, (p, t) -> {
                 if (t == 5) {
                     Flails.swing(p);
+                }
+            }, hurt),
+            new Case("parts flail swing hits with its head", parts, 1.6, 30, (p, t) -> {
+                if (t == 5) {
+                    Flails.swing(p);
+                }
+            }, hurt),
+            new Case("parts flail with no head hitbox deals no flail hit", lash, 0.9, 30, (p, t) -> {
+                if (t == 5) {
+                    Flails.swing(p);
+                }
+            }, (p, z, before) -> z.getHealth() < before ? "hurt by the lash, health " + z.getHealth() : null),
+            new Case("parts flail with no head hitbox keeps the item's own attack and use", lash, 0.9, 30, (p, t) -> {
+                if (t == 5) {
+                    ItemStack held = p.getMainHandItem();
+                    if (com.fundamentum.trigger.Triggers.takesPart(held) || Flails.takesInput(held)) {
+                        throw new IllegalStateException("left click or use is still taken by the flail");
+                    }
+                    Flails.use(p, true);
+                    Flails.use(p, false);
+                    FlailSim sim = Flails.sim(p);
+                    if (sim != null && sim.mode != FlailSim.Mode.IDLE) {
+                        throw new IllegalStateException("use started a flail move: " + sim.mode);
+                    }
+                    for (Zombie z : p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(4))) {
+                        p.attack(z);
+                    }
                 }
             }, hurt),
             new Case("launch flail throws its head out to range", launch, 5.0, 40, (p, t) -> {
@@ -168,7 +196,11 @@ final class FlailSelfTest {
                     flails++;
                 }
             }
-            report("every example flail resolves", flails == 4 && Flails.errors().isEmpty(), flails + "/4, errors " + Flails.errors());
+            FlailSpec ps = Flails.spec(new ItemStack(item("example_flail_parts"))), ls = Flails.spec(new ItemStack(item("example_flail_lash")));
+            if (ps != null && ps.parts != null && ps.chainSegments == 5 && ps.headHits && ls != null && ls.parts != null && !ls.headHits) {
+                flails += 2;
+            }
+            report("every example flail resolves", flails == 6 && Flails.errors().isEmpty(), flails + "/6, errors " + Flails.errors());
         }
         if (index >= cases.size()) {
             LOG.info("FLAILTEST DONE {}/{}", passed, cases.size() + 3);

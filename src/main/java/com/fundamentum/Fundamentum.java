@@ -123,7 +123,12 @@ public final class Fundamentum {
         loadTest("com.fundamentum.covtest.CovSelfTest");
         com.fundamentum.faction.Factions.init();
         loadTest("com.fundamentum.faction.FactionSelfTest");
+        com.fundamentum.hire.Hiring.init();
+        loadTest("com.fundamentum.hire.HireSelfTest");
+        com.fundamentum.party.Parties.init();
+        loadTest("com.fundamentum.party.PartySelfTest");
         com.fundamentum.quest.Quests.init();
+        com.fundamentum.condition.ConditionalTags.init();
         com.fundamentum.quest.QuestNpcs.init(modBus);
         loadTest("com.fundamentum.quest.QuestSelfTest");
         com.fundamentum.religion.Religion.init();

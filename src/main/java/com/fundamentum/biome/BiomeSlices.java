@@ -121,7 +121,8 @@ public final class BiomeSlices {
         for (Map.Entry<ResourceLocation, Resource> entry : new TreeMap<>(lister.listMatchingResources(manager)).entrySet()) {
             ResourceLocation id = lister.fileToId(entry.getKey());
             try (Reader reader = entry.getValue().openAsReader()) {
-                files.put(id, JsonParser.parseReader(reader).getAsJsonObject());
+                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+                if (com.fundamentum.data.ModGates.passes(json)) files.put(id, json);
             } catch (Exception e) {
                 LOG.warn("Biome slices: {} could not be read ({}), skipped", id, e.toString());
             }

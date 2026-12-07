@@ -13,6 +13,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -32,7 +33,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The client side of flails and scythes: each nearby player's flail runs its own copy of {@link FlailSim}, driven by the
- * server's announcements, and is drawn as a chain (a strip through the links) with a head on the end. Use (right click)
+ * server's announcements, and is drawn as a chain (a strip through the links) with a head on the end, or as its
+ * {@code parts} models (see {@link FlailPartsDraw}). Use (right click)
  * with a flail or a scythe goes to the server instead of using the item.
  */
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
@@ -124,7 +126,7 @@ public final class FlailsClient {
         }
         SHOWN.keySet().removeIf(id -> !(level.getEntity(id) instanceof Player));
         // Use with a flail or a scythe in hand goes to the server, down and up.
-        boolean flail = own != null && Flails.spec(own.getMainHandItem()) != null;
+        boolean flail = own != null && Flails.takesInput(own.getMainHandItem());
         boolean scythe = own != null && Scythes.spec(own.getMainHandItem()) != null;
         boolean down = mc.screen == null && mc.options.keyUse.isDown();
         if ((flail && down) != flailUse) {
@@ -145,7 +147,7 @@ public final class FlailsClient {
             return;
         }
         ScytheSpec scythe = Scythes.spec(player.getMainHandItem());
-        boolean ours = Flails.spec(player.getMainHandItem()) != null
+        boolean ours = Flails.takesInput(player.getMainHandItem())
             || scythe != null && scythe.moveOn(player.isShiftKeyDown() ? "sneak_use" : "use") != null;
         if (ours) {
             event.setCanceled(true);
@@ -186,6 +188,10 @@ public final class FlailsClient {
                     p[i] = w.subtract(cam);
                 }
                 FlailSpec spec = s.spec;
+                if (spec.parts != null) {
+                    FlailPartsDraw.draw(event.getPoseStack(), buffers, p, light, spec.parts);
+                    continue;
+                }
                 PoseStack.Pose at = event.getPoseStack().last();
                 VertexConsumer buffer = buffers.getBuffer(RenderType.entityCutout(WHITE));
                 chain(at, buffer, p, light, spec.chainColor);
@@ -193,6 +199,7 @@ public final class FlailsClient {
             }
         });
         buffers.endBatch(RenderType.entityCutout(WHITE));
+        buffers.endBatch(Sheets.cutoutBlockSheet());
     }
 
     /** A camera-facing strip through the links, with a darker bead at every link so it reads as a chain. */

@@ -1,0 +1,6 @@
+{
+  "registry": "entity_type",
+  "tag": "fundamentum_test:any_hour",
+  "values": ["minecraft:zombie"],
+  "conditions": [{"type": "time", "min": 0, "max": 23999}, {"type": "dimension", "ids": ["minecraft:overworld", "the_nether"]}]
+}
