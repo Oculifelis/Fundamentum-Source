@@ -6,6 +6,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.item.MissingItemModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -119,11 +120,12 @@ public final class ShieldShot {
         }
         switch (ticks) {
             case 100 -> {
-                checkTextures();
                 server.execute(() -> setUp(server));
                 mc.player.setXRot(LINEUP_PITCH);
             }
             case 150 -> grab(mc, "shield-lineup");
+            // after the lineup has been drawn: the shield atlas check runs at a shield's first draw
+            case 151 -> checkTextures(mc);
             case 152 -> {
                 server.execute(() -> {
                     lineup.forEach(Entity::discard);
@@ -334,17 +336,21 @@ public final class ShieldShot {
         resetZombie();
     }
 
-    /** Fails the run when an example shield's item model did not load or a texture is missing from the shield atlas. */
-    private static void checkTextures() {
+    /**
+     * Fails the run when an example shield's item model did not bake (it then draws as the missing model) or a texture is
+     * missing from the shield atlas.
+     */
+    private static void checkTextures(Minecraft mc) {
         List<Identifier> wanted = List.of(Identifier.fromNamespaceAndPath("fundamentum", "example_buckler"),
             Identifier.fromNamespaceAndPath("fundamentum", "example_tower_shield"),
             Identifier.fromNamespaceAndPath("fundamentum", "example_ember_shield"),
             Identifier.fromNamespaceAndPath("fundamentum", "example_round_shield"));
-        List<Identifier> unloaded = wanted.stream().filter(t -> !ShieldsClient.BAKED.contains(t)).toList();
+        List<Identifier> unloaded = wanted.stream().filter(t -> !ShieldsClient.BAKED.contains(t)
+            || mc.getModelManager().getItemModel(t) instanceof MissingItemModel).toList();
         if (unloaded.isEmpty() && ShieldsClient.MISSING.isEmpty()) {
-            say("CHECK textures: all " + wanted.size() + " example shields load with both pictures in the shield atlas");
+            say("CHECK textures: all " + wanted.size() + " example shields bake with both pictures in the shield atlas");
         } else {
-            say("CHECK FAIL textures: item model not loaded " + unloaded + ", picture missing " + ShieldsClient.MISSING);
+            say("CHECK FAIL textures: item model not baked " + unloaded + ", picture missing " + ShieldsClient.MISSING);
         }
     }
 
