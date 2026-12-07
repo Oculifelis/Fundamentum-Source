@@ -72,7 +72,7 @@ public final class HudShot {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        if (!HudPerf.ON || "perf".equals(HudPerf.MODE) || "guidesplit".equals(HudPerf.MODE) || "guideextras".equals(HudPerf.MODE) || !HudPerf.done) return;
+        if (!HudPerf.ON || "perf".equals(HudPerf.MODE) || "guidesplit".equals(HudPerf.MODE) || "guideextras".equals(HudPerf.MODE) || "party".equals(HudPerf.MODE) || !HudPerf.done) return;
         Minecraft mc = Minecraft.getInstance();
         MinecraftServer server = mc.getSingleplayerServer();
         if (mc.player == null || server == null) return;

@@ -1,0 +1,118 @@
+{
+  "item": "fundamentum:example_flail_parts",
+  "physics": "links",
+  "material": "fundamentum:iron",
+  "kind": "fundamentum:single",
+  "damage": 5,
+  "parts": {
+    "base": "minecraft:item/stick",
+    "still": "minecraft:item/mace",
+    "anchor": [
+      8,
+      16,
+      8
+    ],
+    "links": [
+      {
+        "model": "minecraft:item/iron_nugget",
+        "pivot": [
+          8,
+          16,
+          8
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "length": 4,
+        "mass": 0.2,
+        "max_bend": 100,
+        "stiffness": 0
+      },
+      {
+        "model": "minecraft:item/iron_nugget",
+        "pivot": [
+          8,
+          12,
+          8
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "length": 4,
+        "mass": 0.2,
+        "max_bend": 100,
+        "stiffness": 0
+      },
+      {
+        "model": "minecraft:item/iron_nugget",
+        "pivot": [
+          8,
+          8,
+          8
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "length": 4,
+        "mass": 0.2,
+        "max_bend": 100,
+        "stiffness": 0
+      },
+      {
+        "model": "minecraft:item/iron_nugget",
+        "pivot": [
+          8,
+          4,
+          8
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "length": 4,
+        "mass": 0.2,
+        "max_bend": 100,
+        "stiffness": 0
+      }
+    ],
+    "head": {
+      "model": "minecraft:item/mace",
+      "pivot": [
+        8,
+        16,
+        8
+      ],
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "length": 8,
+      "mass": 2,
+      "stiffness": 0,
+      "max_bend": 100,
+      "hitbox": true,
+      "hit_radius": 0.4
+    },
+    "keep_out": {
+      "from": [
+        12,
+        0,
+        8
+      ],
+      "to": [
+        12,
+        16,
+        8
+      ],
+      "radius": 1
+    }
+  }
+}

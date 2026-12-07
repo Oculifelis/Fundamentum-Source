@@ -106,11 +106,11 @@ public final class SoulFlames {
             return true;
         }
         Entity direct = source.getDirectEntity();
-        if (direct != null && direct != source.getEntity() && direct.getType().builtInRegistryHolder().is(SoulFire.PROJECTILES)) {
+        if (direct != null && direct != source.getEntity() && com.fundamentum.condition.ConditionalTags.is(direct, SoulFire.PROJECTILES)) {
             return true;
         }
         ItemStack weapon = source.getWeaponItem();
-        return weapon != null && weapon.is(SoulFire.WEAPONS);
+        return weapon != null && com.fundamentum.condition.ConditionalTags.is(weapon, SoulFire.WEAPONS, source.getEntity());
     }
 
     private static void hit(LivingDamageEvent.Post event) {

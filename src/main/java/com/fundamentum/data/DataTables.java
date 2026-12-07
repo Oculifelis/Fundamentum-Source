@@ -87,7 +87,9 @@ public final class DataTables {
                 List<Map.Entry<Identifier, JsonObject>> files = new ArrayList<>();
                 for (var entry : new TreeMap<>(lister.listMatchingResources(manager)).entrySet()) {
                     try (Reader reader = entry.getValue().openAsReader()) {
-                        files.add(Map.entry(lister.fileToId(entry.getKey()), JsonParser.parseReader(reader).getAsJsonObject()));
+                        JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+                        if (!ModGates.passes(json)) continue;
+                        files.add(Map.entry(lister.fileToId(entry.getKey()), json));
                     } catch (Exception e) {
                         LOG.error("data table {}: could not read {}", table.id(), entry.getKey(), e);
                     }

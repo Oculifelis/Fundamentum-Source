@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterItemModelsEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
@@ -101,6 +102,11 @@ public final class FlailsClient {
     }
 
     @SubscribeEvent
+    public static void itemModels(RegisterItemModelsEvent event) {
+        event.register(FlailPartsModel.TYPE_ID, FlailPartsModel.Unbaked.MAP_CODEC);
+    }
+
+    @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -123,7 +129,7 @@ public final class FlailsClient {
         }
         SHOWN.keySet().removeIf(id -> !(level.getEntity(id) instanceof Player));
         // Use with a flail or a scythe in hand goes to the server, down and up.
-        boolean flail = own != null && Flails.spec(own.getMainHandItem()) != null;
+        boolean flail = own != null && Flails.takesInput(own.getMainHandItem());
         boolean scythe = own != null && Scythes.spec(own.getMainHandItem()) != null;
         boolean down = mc.screen == null && mc.options.keyUse.isDown();
         if ((flail && down) != flailUse) {
@@ -144,7 +150,7 @@ public final class FlailsClient {
             return;
         }
         ScytheSpec scythe = Scythes.spec(player.getMainHandItem());
-        boolean ours = Flails.spec(player.getMainHandItem()) != null
+        boolean ours = Flails.takesInput(player.getMainHandItem())
             || scythe != null && scythe.moveOn(player.isShiftKeyDown() ? "sneak_use" : "use") != null;
         if (ours) {
             event.setCanceled(true);
@@ -165,7 +171,7 @@ public final class FlailsClient {
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getLevelRenderState().cameraRenderState.pos;
         SHOWN.forEach((id, s) -> {
-            if (!(level.getEntity(id) instanceof Player player) || player.isInvisible()
+            if (s.spec.parts != null || !(level.getEntity(id) instanceof Player player) || player.isInvisible()
                 || player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson() && s.sim.mode == FlailSim.Mode.IDLE) {
                 return;
             }

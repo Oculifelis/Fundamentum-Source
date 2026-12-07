@@ -74,10 +74,10 @@ dependencies {
     compileOnly "maven.modrinth:jade:${jade_version}"
     // Thaumaturge is optional: compiled against its jar only (compat/thaum, loaded behind a ModList check); never in the jar.
     // gradlew runServer -Ptransfertest -Pwiththaum also loads it, so the self-test checks the essentia bridge.
-    compileOnly files(project.findProperty('thaumjar') ?: 'libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar')
+    compileOnly files(project.findProperty('thaumjar') ?: 'H:/AI_MC_Modding/Sutura/libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar')
     if (project.hasProperty('withthaum')) {
-        localRuntime files(project.findProperty('thaumjar') ?: 'libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar',
-            project.findProperty('lithojar') ?: 'libs/lithostitched-1.8.1-neoforge-26.1.jar')
+        localRuntime files(project.findProperty('thaumjar') ?: 'H:/AI_MC_Modding/Sutura/libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar',
+            project.findProperty('lithojar') ?: 'H:/AI_MC_Modding/Automagy/libs/lithostitched-1.8.1-neoforge-26.1.jar')
     }
     testImplementation platform('org.junit:junit-bom:5.13.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -116,6 +116,11 @@ neoForge {
                 systemProperty 'fundamentum.nofocus', 'true'
                 gameDirectory = project.file('run-pageshot')
                 programArguments.addAll('--width', '1920', '--height', '1080')
+            }
+            // gradlew runClient -Pguideshot: guide/client/GuideShot screenshots the theme picker in each layout off screen, then closes
+            if (project.hasProperty('guideshot')) {
+                systemProperty 'fundamentum.guideshot', 'true'
+                systemProperty 'fundamentum.nofocus', 'true'
             }
             // gradlew runClient -Psoulfireshot: soulfire/SoulFireShot screenshots soul-burning mobs and the screen fire off screen, then closes
             if (project.hasProperty('soulfireshot')) {
@@ -286,10 +291,20 @@ neoForge {
                 systemProperty 'fundamentum.factiontest', 'true'
                 gameDirectory = project.file('run-factiontest')
             }
+            // gradlew runServer -Phiretest: offers, mod gates, locks, costs, orders, targets, loyalty, the four upkeep models, term end, saving (hire/HireSelfTest), stops the server when done
+            if (project.hasProperty('hiretest')) {
+                systemProperty 'fundamentum.hiretest', 'true'
+                gameDirectory = project.file(project.findProperty('hiredir') ?: 'run-hiretest')
+            }
             // gradlew runServer -Ptraittest: weapon traits, weapon types, assignments, every effect and condition, reload (trait/TraitSelfTest), stops the server when done
             if (project.hasProperty('traittest')) {
                 systemProperty 'fundamentum.traittest', 'true'
                 gameDirectory = project.file('run-traittest')
+            }
+            // gradlew runServer -Ppartytest: parties, groups, sharing, away rows, downed and dead (party/PartySelfTest), stops the server when done
+            if (project.hasProperty('partytest')) {
+                systemProperty 'fundamentum.partytest', 'true'
+                gameDirectory = project.file('run-partytest')
             }
             // gradlew runServer -Pscripttest (KubeJS jars in libs/): a server script drives the script surface and its events
             // (script/ScriptSelfTest), stops the server when done
@@ -509,7 +524,7 @@ if (project.hasProperty('jadetest')) {
 if (project.hasProperty('apothictest')) {
     sourceSets.main.java.srcDir 'src/apothictest/java'
     dependencies {
-        localRuntime files(project.findProperty('apothicjar') ?: 'libs/ApothicAttributes-26.1.2-3.1.0.jar', project.findProperty('placebojar') ?: 'libs/Placebo-26.1.2-10.0.2.jar')
+        localRuntime files(project.findProperty('apothicjar') ?: 'H:/AI_MC_Modding/ForbiddenMagic/libs/ApothicAttributes-26.1.2-3.1.0.jar', project.findProperty('placebojar') ?: 'H:/AI_MC_Modding/ForbiddenMagic/libs/Placebo-26.1.2-10.0.2.jar')
     }
 }
 // The transfer test's code and data, only in -Ptransfertest runs
@@ -578,6 +593,17 @@ if (project.hasProperty('factiontest')) {
     sourceSets.main.java.srcDir 'src/factiontest/java'
     sourceSets.main.resources.srcDir 'src/factiontest/resources'
 }
+// The hiring test's code and data, only in -Phiretest runs
+if (project.hasProperty('hiretest')) {
+    sourceSets.main.java.srcDir 'src/hiretest/java'
+    sourceSets.main.resources.srcDir 'src/hiretest/resources'
+}
+
+// The party test's code and data, only in -Ppartytest runs
+if (project.hasProperty('partytest')) {
+    sourceSets.main.java.srcDir 'src/partytest/java'
+    sourceSets.main.resources.srcDir 'src/partytest/resources'
+}
 
 // The script test's code and data, only in -Pscripttest runs
 if (project.hasProperty('scripttest')) {
@@ -622,7 +648,7 @@ if (project.hasProperty('biometest')) {
     sourceSets.main.resources.srcDir 'src/biometest/resources'
     if (project.property('biometest').toString() == 'tb') {
         dependencies {
-            localRuntime files(project.findProperty('tbjar') ?: 'libs/TerraBlender-neoforge-26.1.2-26.1.2.0.3.jar')
+            localRuntime files(project.findProperty('tbjar') ?: 'H:/AI_MC_Modding/ForbiddenMagic/libs/TerraBlender-neoforge-26.1.2-26.1.2.0.3.jar')
         }
     }
 }
@@ -637,7 +663,7 @@ publishing {
         }
     }
     repositories {
-        maven { url = project.findProperty('fundamentum_publish_repo') ?: layout.buildDirectory.dir("repo").get().asFile }
+        maven { url = project.findProperty('fundamentum_publish_repo') ?: 'H:/AI_MC_Modding/Fundamentum/repo' }
     }
 }
 
@@ -670,7 +696,7 @@ if (project.hasProperty('perftest')) {
     sourceSets.main.resources.srcDir 'src/perftest/resources'
 }
 
-// gradlew runClient -Phudshot[=perf]: hudshot/HudPerf times the HUD layers and hudshot/HudShot walks the HUD editor, the
+// gradlew runClient -Phudshot[=perf|party]: hudshot/HudPerf times the HUD layers and hudshot/HudShot walks the HUD editor, the
 // guide, the multiblock views and the ghost preview off screen, muted and without taking the mouse, saving screenshots in
 // run-hudshot, then closes. Test runs only: never build a jar with -Phudshot.
 if (project.hasProperty('hudshot')) {
@@ -681,6 +707,7 @@ if (project.hasProperty('hudshot')) {
         systemProperty 'fundamentum.hudshot', project.property('hudshot').toString() ?: 'true'
         systemProperty 'fundamentum.nofocus', 'true'
         gameDirectory = project.file('run-hudshot')
+        if (project.property('hudshot').toString() == 'party') programArguments.addAll('--width', '1920', '--height', '1080')
     }
     // the test-only mixin that keeps the cursor free is declared only in this run's mod file
     generateModMetadata.configure {

@@ -27,6 +27,7 @@ public final class EventHooks {
         Events.bootstrap();
         FundamentumEvent.init();
         EventTrigger.init();
+        EventRules.init();
         com.fundamentum.link.Links.init();
         FLife.playerLoggedIn(EventHooks::loggedIn);
         FLife.playerChangedDimension((player, from, to) -> FEvents.post(new Events.DimensionEntered(player, from, to)));
