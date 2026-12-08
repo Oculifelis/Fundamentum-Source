@@ -1,0 +1,16 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.slot_wings.description",
+      "fallback": "The wings accessory slot on players"
+    },
+    "min_format": [
+      121,
+      0
+    ],
+    "max_format": [
+      121,
+      0
+    ]
+  }
+}

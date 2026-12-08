@@ -54,6 +54,9 @@ public final class Fundamentum {
         com.fundamentum.port.Port.init(modBus);
         loadPortTest(modBus);
         com.fundamentum.config.FConfig.init();
+        // every optional system is off until the config or a mod turns it on (system/Systems)
+        com.fundamentum.system.Systems.init();
+        com.fundamentum.system.SystemPacks.init(modBus);
         loadTest("com.fundamentum.config.ConfigSelfTest");
         com.fundamentum.event.EventHooks.init();
         loadTest("com.fundamentum.event.EventSelfTest");
@@ -68,6 +71,7 @@ public final class Fundamentum {
         loadTest("com.fundamentum.relic.RelicSelfTest");
         loadTest("com.fundamentum.slots.SlotSelfTest");
         loadTest("com.fundamentum.unify.UnifySelfTest");
+        loadTest("com.fundamentum.system.PlainSelfTest");
         loadTest("com.fundamentum.multiblock.MultiblockSelfTest");
         com.fundamentum.port.FTransfer.init(modBus);
         com.fundamentum.transfer.Transfer.init();
@@ -93,7 +97,7 @@ public final class Fundamentum {
         com.fundamentum.weight.Weights.init();
         loadTest("com.fundamentum.weight.WeightSelfTest");
         loadTest("com.fundamentum.port.PerfSelfTest");
-        HealthCap.lift();
+        if (com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.HEALTH_CAP)) HealthCap.lift();
         DataTables.init(modBus);
         StatAttributes.init(modBus);
         Elements.init();

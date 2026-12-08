@@ -13,6 +13,6 @@ public abstract class UnifyHopperMixin {
     @ModifyVariable(method = "addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Lnet/minecraft/world/item/ItemStack;",
         at = @At("HEAD"), argsOnly = true)
     private static ItemStack fundamentum$unify(ItemStack stack) {
-        return Unify.ENABLED.get() && Unify.CONTAINERS.get() ? Unify.convert(stack) : stack;
+        return Unify.active() && Unify.CONTAINERS.get() ? Unify.convert(stack) : stack;
     }
 }

@@ -106,21 +106,21 @@ public final class UnifyHooks {
     public static JsonElement recipeJson(net.minecraft.resources.ResourceKey<?> key, JsonElement json) {
         if (!key.isFor(net.minecraft.core.registries.Registries.RECIPE)) return json;
         ResourceManager manager = LOADING;
-        if (manager == null || !Unify.ENABLED.get() || !Unify.RECIPES.get()) return json;
+        if (manager == null || !Unify.active() || !Unify.RECIPES.get()) return json;
         if (Unify.rewrite(forManager(manager), FId.from(key.identifier()), json)) REWRITTEN.incrementAndGet();
         return json;
     }
 
     private static void joined(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ItemEntity item)) return;
-        if (!Unify.ENABLED.get() || !Unify.ITEM_ENTITIES.get()) return;
+        if (!Unify.active() || !Unify.ITEM_ENTITIES.get()) return;
         ItemStack s = item.getItem();
         ItemStack c = Unify.convert(s);
         if (c != s) item.setItem(c);
     }
 
     private static void tabs(BuildCreativeModeTabContentsEvent event) {
-        if (!Unify.ENABLED.get() || !Unify.HIDE_CREATIVE.get() || Unify.map().isEmpty()) return;
+        if (!Unify.active() || !Unify.HIDE_CREATIVE.get() || Unify.map().isEmpty()) return;
         // the event's sets are read-only views on newer NeoForge, so collect first and remove through the event
         List<ItemStack> gone = new ArrayList<>();
         for (ItemStack s : event.getParentEntries()) if (Unify.replaced(s)) gone.add(s);
