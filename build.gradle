@@ -344,6 +344,11 @@ neoForge {
                 systemProperty 'fundamentum.slottest', 'true'
                 gameDirectory = project.file('run-slottest')
             }
+            // gradlew runServer -Pplaintest: a plain install changes nothing, and systems switch on by config or a mod's call (system/PlainSelfTest), stops the server when done
+            if (project.hasProperty('plaintest')) {
+                systemProperty 'fundamentum.plaintest', 'true'
+                gameDirectory = project.file('run-plaintest')
+            }
             // gradlew runServer -Punifytest: material unification, recipes, items, containers and ores (unify/UnifySelfTest), stops the server when done
             if (project.hasProperty('unifytest')) {
                 systemProperty 'fundamentum.unifytest', 'true'
@@ -627,6 +632,12 @@ if (project.hasProperty('questtest')) {
 if (project.hasProperty('weighttest')) {
     sourceSets.main.java.srcDir 'src/weighttest/java'
     sourceSets.main.resources.srcDir 'src/weighttest/resources'
+}
+
+// The plain-install test's code and data, only in -Pplaintest runs
+if (project.hasProperty('plaintest')) {
+    sourceSets.main.java.srcDir 'src/plaintest/java'
+    sourceSets.main.resources.srcDir 'src/plaintest/resources'
 }
 
 // The unify test's code and data, only in -Punifytest runs
