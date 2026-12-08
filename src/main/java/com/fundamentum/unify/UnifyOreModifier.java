@@ -23,7 +23,7 @@ public record UnifyOreModifier() implements BiomeModifier {
 
     @Override
     public void modify(RegistryAccess registries, Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder) {
-        if (phase != Phase.REMOVE || !Unify.ENABLED.get() || !Unify.ORES.get() || Unify.map().isEmpty()) return;
+        if (phase != Phase.REMOVE || !Unify.active() || !Unify.ORES.get() || Unify.map().isEmpty()) return;
         for (GenerationStep.Decoration step : GenerationStep.Decoration.values()) {
             List<Holder<PlacedFeature>> features = builder.getGenerationSettings().getFeatures(step);
             features.removeIf(h -> duplicate(h.value()));

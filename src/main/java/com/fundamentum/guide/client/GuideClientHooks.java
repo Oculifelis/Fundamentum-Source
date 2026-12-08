@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
  */
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
 public final class GuideClientHooks {
-    public static final KeyMapping GUIDE = new KeyMapping("key.fundamentum.guide", InputConstants.KEY_G, Keys.CATEGORY);
+    public static final KeyMapping GUIDE = new KeyMapping("key.fundamentum.guide", Keys.key(InputConstants.KEY_G), Keys.CATEGORY);
     private static Item hovered;
     private static long hoveredAt;
 

@@ -13,16 +13,16 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
 public final class Keys {
     public static final KeyMapping.Category CATEGORY = new KeyMapping.Category(Identifier.fromNamespaceAndPath("fundamentum", "fundamentum"));
-    public static final KeyMapping MOUNT = new KeyMapping("key.fundamentum.mount", InputConstants.KEY_V, CATEGORY);
+    public static final KeyMapping MOUNT = new KeyMapping("key.fundamentum.mount", key(InputConstants.KEY_V), CATEGORY);
     /** Used by mounts that have an ability (see com.fundamentum.mount.RiderActions). G by default. */
-    public static final KeyMapping MOUNT_ABILITY = new KeyMapping("key.fundamentum.mount_ability", InputConstants.KEY_G, CATEGORY);
-    public static final KeyMapping HOOK = new KeyMapping("key.fundamentum.hook", InputConstants.KEY_H, CATEGORY);
+    public static final KeyMapping MOUNT_ABILITY = new KeyMapping("key.fundamentum.mount_ability", key(InputConstants.KEY_G), CATEGORY);
+    public static final KeyMapping HOOK = new KeyMapping("key.fundamentum.hook", key(InputConstants.KEY_H), CATEGORY);
     /** Dodges toward the movement keys (see com.fundamentum.dodge). Left Alt by default. */
-    public static final KeyMapping DODGE = new KeyMapping("key.fundamentum.dodge", InputConstants.KEY_LALT, CATEGORY);
+    public static final KeyMapping DODGE = new KeyMapping("key.fundamentum.dodge", key(InputConstants.KEY_LALT), CATEGORY);
     /** Switches the player's minions and sentries off and on (see com.fundamentum.summon.SummonToggle). K by default. */
-    public static final KeyMapping SUMMONS = new KeyMapping("key.fundamentum.summons", InputConstants.KEY_K, CATEGORY);
+    public static final KeyMapping SUMMONS = new KeyMapping("key.fundamentum.summons", key(InputConstants.KEY_K), CATEGORY);
     /** Opens the hireling order wheel (see com.fundamentum.hire.client.HireWheelScreen). J by default. */
-    public static final KeyMapping HIRE_ORDERS = new KeyMapping("key.fundamentum.hire_orders", InputConstants.KEY_J, CATEGORY);
+    public static final KeyMapping HIRE_ORDERS = new KeyMapping("key.fundamentum.hire_orders", key(InputConstants.KEY_J), CATEGORY);
     /** Opens the stats screen; unbound until the player picks a key. */
     public static final KeyMapping STATS = new KeyMapping("key.fundamentum.stats", InputConstants.UNKNOWN.getValue(), CATEGORY);
 
@@ -30,7 +30,7 @@ public final class Keys {
     public static final KeyMapping QUESTS = new KeyMapping("key.fundamentum.quests", InputConstants.UNKNOWN.getValue(), CATEGORY);
 
     /** Hold to see every party tracker row and scroll them with the mouse wheel. O, since P opens Social Interactions. */
-    public static final KeyMapping PARTY = new KeyMapping("key.fundamentum.party", InputConstants.KEY_O, CATEGORY);
+    public static final KeyMapping PARTY = new KeyMapping("key.fundamentum.party", key(InputConstants.KEY_O), CATEGORY);
 
     /** Opens the HUD editor; unbound until the player picks a key. */
     public static final KeyMapping HUD_EDITOR = new KeyMapping("key.fundamentum.hud_editor", InputConstants.UNKNOWN.getValue(), CATEGORY);
@@ -48,6 +48,15 @@ public final class Keys {
         event.register(QUESTS);
         event.register(HUD_EDITOR);
         event.register(PARTY);
+    }
+
+    /**
+     * A default key: bound only when a mod that depends on Fundamentum is installed or the {@code default_keys} system is
+     * on, so Fundamentum alone takes no keys. Read once, as the key mappings are made.
+     */
+    public static int key(int glfw) {
+        return com.fundamentum.system.Systems.dependentsPresent() || com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.DEFAULT_KEYS)
+            ? glfw : InputConstants.UNKNOWN.getValue();
     }
 
     private Keys() {}

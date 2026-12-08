@@ -117,6 +117,7 @@ public final class Shields {
 
     /** Makes the item with this id a shield with these code defaults (data still lays over them). */
     public static void register(Identifier item, ShieldStats stats) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("shields"));
         REGISTERED.put(item, stats);
         RESOLVED.remove(item);
     }
