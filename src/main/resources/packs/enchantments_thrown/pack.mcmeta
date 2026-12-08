@@ -1,0 +1,16 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.enchantments_thrown.description",
+      "fallback": "The thrown weapon enchantments on the enchanting table, in loot and in trades"
+    },
+    "min_format": [
+      107,
+      1
+    ],
+    "max_format": [
+      107,
+      1
+    ]
+  }
+}

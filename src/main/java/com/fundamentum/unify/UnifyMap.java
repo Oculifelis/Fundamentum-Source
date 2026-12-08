@@ -62,6 +62,12 @@ public final class UnifyMap {
             if (members.size() < 2) continue;
             FId keep = choose(members, mat, rules);
             if (keep == null) continue;
+            // a member whose name adds words the kept item lacks is a different item that shares the tag (Goety's
+            // magic emerald in gems/emerald): it stays as it is
+            Set<String> keepWords = extraWords(keep, tag);
+            members.removeIf(i -> !i.equals(keep) && !rules.duplicateItems.contains(i)
+                && !keepWords.containsAll(extraWords(i, tag)));
+            if (members.size() < 2) continue;
             m.groups.put(tag, List.copyOf(members));
             m.kept.put(tag, keep);
             boolean ore = tag.path().startsWith("ores/") && oresOn && (mat == null || !Boolean.FALSE.equals(mat.ores));
@@ -93,8 +99,71 @@ public final class UnifyMap {
         for (String mod : order) {
             for (FId i : members) if (i.namespace().equals(mod)) return i;
         }
-        // mods not listed: alphabetical by namespace, then by id
-        return members.stream().min(Comparator.comparing(FId::namespace).thenComparing(Comparator.naturalOrder())).orElse(null);
+        // mods not listed: the plainest name (fewest words beyond the material and form), then alphabetical
+        return members.stream().min(Comparator.<FId>comparingInt(i -> extraWords(i, null).size())
+            .thenComparing(FId::namespace).thenComparing(Comparator.naturalOrder())).orElse(null);
+    }
+
+    /** Words that only say what form or stone variant a material item is: never what makes it a different item. */
+    private static final Set<String> FORM_WORDS = Set.of("ingot", "nugget", "dust", "plate", "gear", "rod", "stick", "wire",
+        "block", "storage", "raw", "ore", "gem", "crystal", "shard", "sheet", "powder", "powdered", "of", "deepslate",
+        "nether", "netherrack", "end", "endstone", "stone", "andesite", "diorite", "granite", "tuff", "calcite",
+        "blackstone", "basalt", "sandstone", "gravel", "metal", "resource", "material", "item", "crate", "lazuli", "bar");
+
+    /**
+     * The words of an item's name beyond its material and its form: {@code minecraft:emerald} has none,
+     * {@code goety:magic_emerald} has "magic". An item counts as a duplicate of the kept item only when it adds no word
+     * the kept item lacks. Spelling variants of the material (aluminium, adamantium) and run-together words (dustbronze)
+     * do not count. With a null tag only the form words are removed (used to rank members).
+     */
+    public static Set<String> extraWords(FId item, FId tag) {
+        Set<String> material = new HashSet<>();
+        if (tag != null) {
+            for (String w : tag.path().split("[_/]")) material.add(word(w));
+        }
+        Set<String> out = new HashSet<>();
+        for (String w : item.path().split("[_/.]")) {
+            if (w.isEmpty()) continue;
+            String n = word(w);
+            if (!known(n, material) && !variant(n, material) && !compound(n, 0, material)) out.add(n);
+        }
+        return out;
+    }
+
+    private static boolean known(String n, Set<String> material) {
+        return FORM_WORDS.contains(n) || material.contains(n);
+    }
+
+    /** A spelling of a material word: the same first six letters and nearly the same length (adamantium, adamantine). */
+    private static boolean variant(String n, Set<String> material) {
+        if (n.length() < 6) return false;
+        for (String m : material) {
+            if (m.length() >= 6 && Math.abs(m.length() - n.length()) <= 2 && m.regionMatches(0, n, 0, 6)) return true;
+        }
+        return false;
+    }
+
+    /** Whether the rest of a word from {@code from} is made of form and material words run together. */
+    private static boolean compound(String n, int from, Set<String> material) {
+        if (from == n.length()) return from > 0;
+        for (int end = n.length(); end >= from + 2; end--) {
+            String part = n.substring(from, end);
+            if ((known(part, material) || known(word(part), material)) && (end < n.length() || from > 0)
+                && compound(n, end, material)) return true;
+        }
+        return false;
+    }
+
+    private static String word(String w) {
+        String n = w.toLowerCase(java.util.Locale.ROOT);
+        if (n.equals("golden")) return "gold";
+        if (n.equals("wooden")) return "wood";
+        if (n.equals("aluminium")) return "aluminum";
+        if (n.equals("sulphur")) return "sulfur";
+        if (n.equals("mythril")) return "mithril";
+        if (n.equals("yellorium")) return "uranium";
+        if (n.length() > 3 && n.endsWith("s") && !n.endsWith("ss")) n = n.substring(0, n.length() - 1);
+        return n;
     }
 
     /** The kept item whose name shares the most words with this one (deepslate ores find deepslate ores). */
