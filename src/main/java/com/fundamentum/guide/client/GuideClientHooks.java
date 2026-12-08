@@ -63,7 +63,7 @@ public final class GuideClientHooks {
         }
     }
 
-    public static final KeyMapping GUIDE = new KeyMapping("key.fundamentum.guide", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, Keys.CATEGORY);
+    public static final KeyMapping GUIDE = new KeyMapping("key.fundamentum.guide", InputConstants.Type.KEYSYM, Keys.key(GLFW.GLFW_KEY_G), Keys.CATEGORY);
     private static Item hovered;
     private static long hoveredAt;
 

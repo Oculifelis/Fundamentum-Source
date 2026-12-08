@@ -102,7 +102,7 @@ public final class UnifyHooks {
 
     /** Rewrites the recipe JSONs of one load in place, before they are decoded. */
     public static void recipes(Map<ResourceLocation, JsonElement> recipes, ResourceManager manager) {
-        if (manager == null || !Unify.ENABLED.get() || !Unify.RECIPES.get()) return;
+        if (manager == null || !Unify.active() || !Unify.RECIPES.get()) return;
         UnifyMap map = forManager(manager);
         int n = 0;
         for (Map.Entry<ResourceLocation, JsonElement> e : recipes.entrySet()) {
@@ -113,14 +113,14 @@ public final class UnifyHooks {
 
     private static void joined(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ItemEntity item)) return;
-        if (!Unify.ENABLED.get() || !Unify.ITEM_ENTITIES.get()) return;
+        if (!Unify.active() || !Unify.ITEM_ENTITIES.get()) return;
         ItemStack s = item.getItem();
         ItemStack c = Unify.convert(s);
         if (c != s) item.setItem(c);
     }
 
     private static void tabs(BuildCreativeModeTabContentsEvent event) {
-        if (!Unify.ENABLED.get() || !Unify.HIDE_CREATIVE.get() || Unify.map().isEmpty()) return;
+        if (!Unify.active() || !Unify.HIDE_CREATIVE.get() || Unify.map().isEmpty()) return;
         List<ItemStack> gone = new ArrayList<>();
         for (Map.Entry<ItemStack, CreativeModeTab.TabVisibility> e : event.getEntries()) {
             if (Unify.replaced(e.getKey())) gone.add(e.getKey());

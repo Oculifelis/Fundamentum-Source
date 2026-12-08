@@ -20,6 +20,10 @@ public final class HealthCap {
     public static final double MAX_HEALTH = 1_000_000.0;
     private static final double VANILLA = 1024.0;
 
+    /**
+     * Raises the max health ceiling to {@link #MAX_HEALTH}. Off on a plain install: Fundamentum calls it at startup only
+     * when the {@code health_cap} system is switched on; a mod that needs the higher ceiling calls it from its constructor.
+     */
     public static void lift() {
         Attribute a = Attributes.MAX_HEALTH;
         if (!(a instanceof RangedAttribute ranged)) {

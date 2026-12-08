@@ -119,7 +119,9 @@ public final class Elements {
 
     private static final List<Classifier> CLASSIFIERS = new CopyOnWriteArrayList<>();
 
+    /** Adds a classifier; this calls on the elements system ({@link com.fundamentum.system.Systems#ELEMENTS}). */
     public static void registerClassifier(Classifier classifier) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.ELEMENTS);
         CLASSIFIERS.add(classifier);
     }
 
@@ -158,6 +160,8 @@ public final class Elements {
         ResourceLocation tag = new ResourceLocation(id.getNamespace(), "element/" + id.getPath());
         Element element = new Element(id, TagKey.create(Registries.DAMAGE_TYPE, tag), TagKey.create(Registries.ITEM, tag), damage, resistance);
         ELEMENTS.add(element);
+        // another mod's element calls on the elements system
+        if (!id.getNamespace().equals("fundamentum")) com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.ELEMENTS);
         return element;
     }
 

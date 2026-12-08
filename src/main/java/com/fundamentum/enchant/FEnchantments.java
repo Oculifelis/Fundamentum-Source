@@ -230,7 +230,9 @@ public final class FEnchantments {
 
     /** Weight, levels and costs as in the 1.21 file: costs 8 + 10 per level up to 58 + 10 per level. */
     private static RegistryObject<Enchantment> enchantment(String name, Enchantment.Rarity rarity, EnchantmentCategory category, int maxLevel) {
-        return ENCHANTMENTS.register(name, () -> new ThrownEnchantment(rarity, category, maxLevel, 8, 10, 58, 10));
+        String family = category == CATEGORY_SHIELD ? "shields" : category == CATEGORY_FLAIL ? "flails" : category == CATEGORY_SCYTHE ? "scythes"
+            : category == CATEGORY_GAUNTLET ? "gauntlets" : "whips";
+        return ENCHANTMENTS.register(name, () -> new ThrownEnchantment(family, rarity, category, maxLevel, 8, 10, 58, 10));
     }
 
     /** Reads {@code effects."fundamentum:weapon_effects"} from every {@code data/<ns>/enchantment/<name>.json}. */

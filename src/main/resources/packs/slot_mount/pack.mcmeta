@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.slot_mount.description",
+      "fallback": "The mount accessory slot on players"
+    },
+    "pack_format": 15
+  }
+}

@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class UnifyItemHandlerMixin {
     @ModifyVariable(method = "insertItem(ILnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;", at = @At("HEAD"), argsOnly = true, remap = false)
     private ItemStack fundamentum$unify(ItemStack stack) {
-        return Unify.ENABLED.get() && Unify.CONTAINERS.get() ? Unify.convert(stack) : stack;
+        return Unify.active() && Unify.CONTAINERS.get() ? Unify.convert(stack) : stack;
     }
 }

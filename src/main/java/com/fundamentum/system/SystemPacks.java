@@ -1,0 +1,94 @@
+package com.fundamentum.system;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.PathPackResources;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
+import net.minecraftforge.event.AddPackFindersEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.language.IModFileInfo;
+import net.minecraftforge.forgespi.language.IModInfo;
+
+/**
+ * The loader side of {@link Systems}: which installed mods depend on Fundamentum, what their jars ship, and the built-in
+ * datapacks that carry each system's data. A system pack is offered only while its system is on; the check runs every
+ * time the datapack list is built (world load and /reload), so a switch flipped in the config applies on the next one.
+ */
+public final class SystemPacks {
+    private SystemPacks() { }
+
+    private static volatile List<String> dependents;
+
+    public static void init(IEventBus modBus) {
+        Systems.loader(SystemPacks::shipped, SystemPacks::dependents);
+        modBus.addListener(SystemPacks::packs);
+    }
+
+    private static void packs(AddPackFindersEvent event) {
+        if (event.getPackType() != PackType.SERVER_DATA) return;
+        add(event, "elements_default", () -> Systems.on(Systems.ELEMENTS));
+        add(event, "soul_fire", () -> Systems.on(Systems.SOUL_FIRE));
+        add(event, "bestiary", () -> Systems.on(Systems.BESTIARY));
+        for (String slot : Systems.SLOTS) {
+            String system = Systems.slot(slot);
+            add(event, system, () -> Systems.on(system));
+        }
+    }
+
+    /** Offers {@code packs/<name>} from Fundamentum's jar as "mod/fundamentum:packs/<name>" while {@code on} holds. */
+    private static void add(AddPackFindersEvent event, String name, BooleanSupplier on) {
+        var file = ModList.get().getModFileById("fundamentum");
+        if (file == null) return;
+        Path path = file.getFile().findResource("packs/" + name);
+        if (!Files.isDirectory(path)) return;
+        String id = "mod/fundamentum:packs/" + name;
+        Pack pack = Pack.readMetaAndCreate(id, Component.translatable("pack.fundamentum." + name), false,
+            n -> new PathPackResources(n, path, true), PackType.SERVER_DATA, Pack.Position.TOP, PackSource.BUILT_IN);
+        if (pack != null) event.addRepositorySource(accept -> {
+            if (on.getAsBoolean()) accept.accept(pack);
+        });
+    }
+
+    /** The ids of the installed mods that list Fundamentum as a dependency (required or optional). */
+    static List<String> dependents() {
+        List<String> d = dependents;
+        if (d != null) return d;
+        List<String> out = new ArrayList<>();
+        for (IModInfo mod : ModList.get().getMods()) {
+            if (mod.getModId().equals("fundamentum")) continue;
+            for (IModInfo.ModVersion dep : mod.getDependencies()) {
+                if (dep.getModId().equals("fundamentum")) {
+                    out.add(mod.getModId());
+                    break;
+                }
+            }
+        }
+        dependents = out = List.copyOf(out);
+        return out;
+    }
+
+    /** Whether a dependent's jar has this file; {@code <modid>} in the path stands for each of the jar's mod ids. */
+    static boolean shipped(String path) {
+        List<String> deps = dependents();
+        if (deps.isEmpty()) return false;
+        for (IModFileInfo f : ModList.get().getModFiles()) {
+            for (IModInfo mod : f.getMods()) {
+                if (!deps.contains(mod.getModId())) continue;
+                String p = path.replace("<modid>", mod.getModId());
+                try {
+                    if (Files.exists(f.getFile().findResource(p.split("/")))) return true;
+                } catch (RuntimeException ignored) {
+                    // an unreadable jar calls on nothing
+                }
+            }
+        }
+        return false;
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.bestiary.description",
+      "fallback": "The bestiary recipe"
+    },
+    "pack_format": 15
+  }
+}

@@ -128,11 +128,13 @@ public final class Whips {
 
     /** Makes {@code item} a whip. */
     public static void register(Item item, WhipDefinition whip) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("whips"));
         register(BuiltInRegistries.ITEM.getKey(item), whip);
     }
 
     /** Makes the item with this id a whip (usable before items are registered). */
     public static void register(ResourceLocation item, WhipDefinition whip) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("whips"));
         REGISTERED.put(item, whip);
         RESOLVED.remove(item);
     }

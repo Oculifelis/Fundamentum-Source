@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.soul_fire.description",
+      "fallback": "Vanilla soul fire and soul campfires burn with Fundamentum's soul fire"
+    },
+    "pack_format": 15
+  }
+}

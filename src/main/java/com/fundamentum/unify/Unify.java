@@ -10,6 +10,7 @@ import com.fundamentum.port.FNet;
 import com.fundamentum.port.FStreamCodec;
 import com.fundamentum.port.FVanilla;
 import com.fundamentum.recipeview.RecipeViews;
+import com.fundamentum.system.Systems;
 import com.google.gson.JsonElement;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +34,12 @@ import org.slf4j.LoggerFactory;
  * are swapped for the kept item. Each of these has its own switch in {@code config/fundamentum/fundamentum/unify.json5}.
  * Pickup conversion (scanning player inventories) is off by default. Each swap at run time posts
  * {@link Events.MaterialUnified}. The same file on every version; the hooks are in {@link UnifyHooks}.
+ * <p>
+ * Unify is off on a plain install. It runs when its {@code enabled} switch is on, when a mod calls on it
+ * ({@code Systems.use("unify")}), or when a priority file from outside Fundamentum is loaded (a mod's or a datapack's).
+ * An item counts as a duplicate only when its name adds nothing to the kept item's beyond form words (ingot, dust,
+ * deepslate...): {@code goety:magic_emerald} shares {@code c:gems/emerald} but stays itself. {@code "duplicate_items"}
+ * in a priority file overrides that for named items.
  */
 public final class Unify {
     private Unify() { }
@@ -41,8 +48,8 @@ public final class Unify {
     public static final FId SYNC_ID = FId.of("fundamentum", "unify_sync");
 
     static final FConfig CFG = FConfig.create(FId.of("fundamentum", "unify"));
-    /** The master switch. */
-    public static final ConfigValue<Boolean> ENABLED = CFG.bool("enabled", true);
+    /** The master switch. Off by default; a mod or a priority file from outside Fundamentum also turns unify on. */
+    public static final ConfigValue<Boolean> ENABLED = CFG.bool("enabled", false);
     /** Rewrite recipe outputs on load (takes effect on the next /reload). */
     public static final ConfigValue<Boolean> RECIPES = CFG.bool("recipes", true);
     /** Remove duplicate ores from worldgen (read when a world starts). */
@@ -64,11 +71,21 @@ public final class Unify {
     }
 
     private static volatile UnifyMap current = UnifyMap.EMPTY;
+    /** Whether the last datapack load had a priority file from outside Fundamentum. */
+    private static volatile boolean outsideRules;
     private static volatile boolean dirty;
     private static int ticks;
     /** Players whose inventory changed this tick, converted once at the end of it. */
     private static final java.util.Set<java.util.UUID> PENDING = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static boolean started;
+
+    /**
+     * Whether unify is on: its switch, a mod that called on it, or a priority file from outside Fundamentum. On a client
+     * that joined a server, a map the server sent also counts.
+     */
+    public static boolean active() {
+        return ENABLED.get() || outsideRules || Systems.on(Systems.UNIFY) || !current.isEmpty();
+    }
 
     /** Called once while Fundamentum is constructed. */
     public static synchronized void init() {
@@ -78,11 +95,11 @@ public final class Unify {
             current = UnifyMap.fromStrings(msg.map());
             RecipeViews.refresh();
         });
-        RecipeViews.hide(stack -> HIDE_VIEWERS.get() && ENABLED.get() && replaced(stack));
+        RecipeViews.hide(stack -> HIDE_VIEWERS.get() && active() && replaced(stack));
         FLife.playerLoggedIn(p -> FNet.toPlayer(p, new Sync(current.toStrings())));
         FLife.serverTick(Unify::tick);
         FLife.inventoryChanged(p -> {
-            if (ENABLED.get() && PICKUP.get() && !current.isEmpty()) PENDING.add(p.getUUID());
+            if (active() && PICKUP.get() && !current.isEmpty()) PENDING.add(p.getUUID());
         });
         FLife.serverStopped(s -> {
             ticks = 0;
@@ -97,12 +114,15 @@ public final class Unify {
      * file id. {@code tagFolder} is the item tag folder of this version.
      */
     public static UnifyMap compute(Function<String, Map<FId, List<JsonElement>>> read, String tagFolder) {
-        if (!ENABLED.get()) return UnifyMap.EMPTY;
-        long start = System.nanoTime();
         Map<FId, List<JsonElement>> priority = new LinkedHashMap<>();
         read.apply("fundamentum/unify").forEach((id, copies) -> {
             if (id.path().equals("priority")) priority.put(id, copies);
         });
+        boolean outside = false;
+        for (FId id : priority.keySet()) outside |= !id.namespace().equals("fundamentum");
+        outsideRules = outside;
+        if (!ENABLED.get() && !outside && !Systems.on(Systems.UNIFY)) return UnifyMap.EMPTY;
+        long start = System.nanoTime();
         UnifyRules rules = UnifyRules.read(priority);
         TagReader tags = new TagReader(read.apply(tagFolder), id -> FVanilla.item(id) != null);
         UnifyMap map = UnifyMap.build(rules, tags, read.apply("fundamentum/unify/fixes"), ORES.get());
@@ -126,14 +146,14 @@ public final class Unify {
 
     /** The kept item's id for this item id, or the id itself when it is not replaced. */
     public static FId preferred(FId item) {
-        if (!ENABLED.get()) return item;
+        if (!active()) return item;
         FId t = current.target(item);
         return t == null ? item : t;
     }
 
     /** The kept item for this item, or the item itself. */
     public static Item preferred(Item item) {
-        if (!ENABLED.get()) return item;
+        if (!active()) return item;
         FId t = current.target(FVanilla.idOf(item));
         Item i = t == null ? null : FVanilla.item(t);
         return i == null ? item : i;
@@ -144,7 +164,7 @@ public final class Unify {
      * an event; {@link #convert} does.
      */
     public static ItemStack preferred(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !ENABLED.get()) return stack;
+        if (stack == null || stack.isEmpty() || !active()) return stack;
         Item to = preferred(stack.getItem());
         return to == stack.getItem() ? stack : UnifyHooks.withItem(stack, to);
     }
@@ -195,7 +215,7 @@ public final class Unify {
 
     /** Recipe hooks call this to rewrite one recipe's JSON in place. */
     public static boolean rewrite(UnifyMap map, FId id, JsonElement json) {
-        if (!ENABLED.get() || !RECIPES.get() || map == null) return false;
+        if (!active() || !RECIPES.get() || map == null) return false;
         try {
             return map.rewriteRecipe(id, json);
         } catch (RuntimeException e) {
@@ -216,7 +236,7 @@ public final class Unify {
         if (PENDING.isEmpty()) return;
         List<java.util.UUID> work = List.copyOf(PENDING);
         PENDING.removeAll(work);
-        if (!ENABLED.get() || !PICKUP.get() || current.isEmpty()) return;
+        if (!active() || !PICKUP.get() || current.isEmpty()) return;
         for (java.util.UUID id : work) {
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p != null) convertInventory(p);
