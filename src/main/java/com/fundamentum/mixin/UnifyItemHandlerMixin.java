@@ -15,7 +15,7 @@ public abstract class UnifyItemHandlerMixin {
     @ModifyVariable(method = "insert(ILnet/neoforged/neoforge/transfer/resource/Resource;ILnet/neoforged/neoforge/transfer/transaction/TransactionContext;)I",
         at = @At("HEAD"), argsOnly = true)
     private Resource fundamentum$unify(Resource resource) {
-        if (!(resource instanceof ItemResource item) || item.isEmpty() || !Unify.ENABLED.get() || !Unify.CONTAINERS.get()) return resource;
+        if (!(resource instanceof ItemResource item) || item.isEmpty() || !Unify.active() || !Unify.CONTAINERS.get()) return resource;
         ItemStack s = item.toStack(1);
         ItemStack c = Unify.convert(s);
         return c == s ? resource : ItemResource.of(c);

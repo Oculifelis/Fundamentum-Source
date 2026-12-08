@@ -60,6 +60,7 @@ public final class CosmeticArmorClient {
 
     @SubscribeEvent
     public static void inventoryButton(ScreenEvent.Init.Post event) {
+        if (!com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.COSMETIC_ARMOR)) return;
         Component label = Component.translatable("fundamentum.cosmetic_armor");
         Runnable open = () -> ClientPacketDistributor.sendToServer(CosmeticArmor.OpenPayload.INSTANCE);
         if (event.getScreen() instanceof InventoryScreen screen) {

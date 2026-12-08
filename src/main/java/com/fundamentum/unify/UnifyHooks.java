@@ -105,7 +105,7 @@ public final class UnifyHooks {
 
     private static void recipes(ModifyRecipeJsonsEvent event) {
         ResourceManager manager = LOADING.get();
-        if (manager == null || !Unify.ENABLED.get() || !Unify.RECIPES.get()) return;
+        if (manager == null || !Unify.active() || !Unify.RECIPES.get()) return;
         UnifyMap map = forManager(manager);
         int n = 0;
         for (Map.Entry<Identifier, JsonElement> e : event.getRecipeJsons().entrySet()) {
@@ -116,14 +116,14 @@ public final class UnifyHooks {
 
     private static void joined(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ItemEntity item)) return;
-        if (!Unify.ENABLED.get() || !Unify.ITEM_ENTITIES.get()) return;
+        if (!Unify.active() || !Unify.ITEM_ENTITIES.get()) return;
         ItemStack s = item.getItem();
         ItemStack c = Unify.convert(s);
         if (c != s) item.setItem(c);
     }
 
     private static void tabs(BuildCreativeModeTabContentsEvent event) {
-        if (!Unify.ENABLED.get() || !Unify.HIDE_CREATIVE.get() || Unify.map().isEmpty()) return;
+        if (!Unify.active() || !Unify.HIDE_CREATIVE.get() || Unify.map().isEmpty()) return;
         // the event's sets are read-only views on newer NeoForge, so collect first and remove through the event
         List<ItemStack> gone = new ArrayList<>();
         for (ItemStack s : event.getParentEntries()) if (Unify.replaced(s)) gone.add(s);
