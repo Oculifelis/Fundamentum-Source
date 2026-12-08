@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.slot_summon.description",
+      "fallback": "The summon accessory slot on players"
+    },
+    "pack_format": 48
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.slot_quiver.description",
+      "fallback": "The quiver accessory slot on players"
+    },
+    "pack_format": 48
+  }
+}

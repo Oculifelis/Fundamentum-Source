@@ -6,7 +6,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 
-/** Shot vanilla arrows (plain, tipped, spectral) are drawn as small 3D models (see {@link Arrow3DRenderer}). */
+/** With the {@code arrows_3d} system on, shot vanilla arrows (plain, tipped, spectral) are drawn as small 3D models (see {@link Arrow3DRenderer}). */
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class ArrowsClient {
     @SubscribeEvent
@@ -16,6 +16,8 @@ public final class ArrowsClient {
 
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        // vanilla arrows keep their own look unless the arrows_3d system is on (mods' arrows pick Arrow3DRenderer themselves)
+        if (!com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.ARROWS_3D)) return;
         event.registerEntityRenderer(EntityType.ARROW, Arrow3DRenderer::tippable);
         event.registerEntityRenderer(EntityType.SPECTRAL_ARROW, ctx -> Arrow3DRenderer.of(ctx, Arrow3DRenderer.SPECTRAL));
     }
