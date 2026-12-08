@@ -97,13 +97,13 @@ public final class ThrownWeapons {
     private static final DeferredRegister<Enchantment> ENCHANTMENTS = DeferredRegister.create(ForgeRegistries.ENCHANTMENTS, "fundamentum");
     /** Throw speed (and a returning throw's return speed) +15% a level, up to III. */
     public static final RegistryObject<Enchantment> HURLING = ENCHANTMENTS.register("hurling",
-        () -> new ThrownEnchantment(Enchantment.Rarity.UNCOMMON, CATEGORY_THROWN, 3, 8, 10, 58, 10));
+        () -> new ThrownEnchantment("thrown", Enchantment.Rarity.UNCOMMON, CATEGORY_THROWN, 3, 8, 10, 58, 10));
     /** A returning throw's range +25% a level, up to III. */
     public static final RegistryObject<Enchantment> FARFLIGHT = ENCHANTMENTS.register("farflight",
-        () -> new ThrownEnchantment(Enchantment.Rarity.UNCOMMON, CATEGORY_BOOMERANG, 3, 10, 9, 60, 9));
+        () -> new ThrownEnchantment("boomerangs", Enchantment.Rarity.UNCOMMON, CATEGORY_BOOMERANG, 3, 10, 9, 60, 9));
     /** One more ricochet a level, up to II. */
     public static final RegistryObject<Enchantment> RICOCHET = ENCHANTMENTS.register("ricochet",
-        () -> new ThrownEnchantment(Enchantment.Rarity.RARE, CATEGORY_BOOMERANG, 2, 20, 20, 70, 20));
+        () -> new ThrownEnchantment("boomerangs", Enchantment.Rarity.RARE, CATEGORY_BOOMERANG, 2, 20, 20, 70, 20));
 
     private static final UUID[] HURLING_IDS = {UUID.fromString("5e0d2b7a-3c41-4f8e-9a16-1b2c3d4e5f01"), UUID.fromString("5e0d2b7a-3c41-4f8e-9a16-1b2c3d4e5f02")};
     private static final UUID[] HURLING_RETURN_IDS = {UUID.fromString("5e0d2b7a-3c41-4f8e-9a16-1b2c3d4e5f03"), UUID.fromString("5e0d2b7a-3c41-4f8e-9a16-1b2c3d4e5f04")};
@@ -134,6 +134,8 @@ public final class ThrownWeapons {
 
     /** Makes the item with this id a thrown weapon with these code defaults (data still lays over them). */
     public static void register(ResourceLocation item, ThrownStats stats) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("thrown"));
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("boomerangs"));
         REGISTERED.put(item, stats);
         RESOLVED.remove(item);
     }

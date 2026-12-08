@@ -15,9 +15,17 @@ public class ThrownEnchantment extends Enchantment {
     private final int minPerLevel;
     private final int maxBase;
     private final int maxPerLevel;
+    /** The weapon family whose system switches this enchantment on (see {@link com.fundamentum.system.Systems#enchantments}), or null for always. */
+    private final String family;
 
     public ThrownEnchantment(Rarity rarity, EnchantmentCategory category, int maxLevel, int minBase, int minPerLevel, int maxBase, int maxPerLevel) {
+        this(null, rarity, category, maxLevel, minBase, minPerLevel, maxBase, maxPerLevel);
+    }
+
+    /** An enchantment of a weapon family: on the table, in loot, trades and creative only while that family is in use. */
+    public ThrownEnchantment(String family, Rarity rarity, EnchantmentCategory category, int maxLevel, int minBase, int minPerLevel, int maxBase, int maxPerLevel) {
         super(rarity, category, new EquipmentSlot[] {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND});
+        this.family = family;
         this.maxLevel = maxLevel;
         this.minBase = minBase;
         this.minPerLevel = minPerLevel;
@@ -38,5 +46,35 @@ public class ThrownEnchantment extends Enchantment {
     @Override
     public int getMaxCost(int level) {
         return maxBase + (level - 1) * maxPerLevel;
+    }
+
+    /** Whether this enchantment's weapon family is in use. */
+    public boolean active() {
+        return family == null || com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.enchantments(family));
+    }
+
+    @Override
+    public boolean isDiscoverable() {
+        return active() && super.isDiscoverable();
+    }
+
+    @Override
+    public boolean isTradeable() {
+        return active() && super.isTradeable();
+    }
+
+    @Override
+    public boolean isAllowedOnBooks() {
+        return active() && super.isAllowedOnBooks();
+    }
+
+    @Override
+    public boolean canApplyAtEnchantingTable(net.minecraft.world.item.ItemStack stack) {
+        return active() && super.canApplyAtEnchantingTable(stack);
+    }
+
+    @Override
+    public boolean allowedInCreativeTab(net.minecraft.world.item.Item book, java.util.Set<EnchantmentCategory> allowedCategories) {
+        return active() && super.allowedInCreativeTab(book, allowedCategories);
     }
 }

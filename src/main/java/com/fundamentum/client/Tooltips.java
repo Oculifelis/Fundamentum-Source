@@ -92,7 +92,9 @@ public final class Tooltips {
         }
         List<Component> top = new ArrayList<>();
         String key = stack.getItem().getDescriptionId();
-        for (String suffix : new String[] {".desc", ".desc2", ".desc3"}) {
+        // description lines only for items of mods that depend on Fundamentum, unless item_descriptions is on
+        boolean descriptions = com.fundamentum.system.Systems.descriptions(com.fundamentum.port.FVanilla.idOf(stack.getItem()).namespace());
+        for (String suffix : descriptions ? new String[] {".desc", ".desc2", ".desc3"} : new String[0]) {
             if (I18n.exists(key + suffix)) {
                 top.add(Component.translatable(key + suffix).withStyle(ChatFormatting.GRAY));
             }

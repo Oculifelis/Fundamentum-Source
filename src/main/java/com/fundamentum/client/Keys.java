@@ -13,16 +13,16 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class Keys {
     public static final String CATEGORY = "key.category.fundamentum.fundamentum";
-    public static final KeyMapping MOUNT = new KeyMapping("key.fundamentum.mount", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
+    public static final KeyMapping MOUNT = new KeyMapping("key.fundamentum.mount", InputConstants.Type.KEYSYM, key(GLFW.GLFW_KEY_V), CATEGORY);
     /** Held and let go while riding a mount with {@link com.fundamentum.mount.RiderActions}. */
-    public static final KeyMapping MOUNT_ABILITY = new KeyMapping("key.fundamentum.mount_ability", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
-    public static final KeyMapping HOOK = new KeyMapping("key.fundamentum.hook", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
+    public static final KeyMapping MOUNT_ABILITY = new KeyMapping("key.fundamentum.mount_ability", InputConstants.Type.KEYSYM, key(GLFW.GLFW_KEY_G), CATEGORY);
+    public static final KeyMapping HOOK = new KeyMapping("key.fundamentum.hook", InputConstants.Type.KEYSYM, key(GLFW.GLFW_KEY_H), CATEGORY);
     /** Dodges toward the movement keys (see com.fundamentum.dodge). Left Alt by default. */
-    public static final KeyMapping DODGE = new KeyMapping("key.fundamentum.dodge", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);
+    public static final KeyMapping DODGE = new KeyMapping("key.fundamentum.dodge", InputConstants.Type.KEYSYM, key(GLFW.GLFW_KEY_LEFT_ALT), CATEGORY);
     /** Switches the player's minions and sentries off and on (see com.fundamentum.summon.SummonToggle). K by default. */
-    public static final KeyMapping SUMMONS = new KeyMapping("key.fundamentum.summons", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+    public static final KeyMapping SUMMONS = new KeyMapping("key.fundamentum.summons", InputConstants.Type.KEYSYM, key(GLFW.GLFW_KEY_K), CATEGORY);
     /** Opens the hireling order wheel (see com.fundamentum.hire.client.HireWheelScreen). J by default. */
-    public static final KeyMapping HIRE_ORDERS = new KeyMapping("key.fundamentum.hire_orders", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, CATEGORY);
+    public static final KeyMapping HIRE_ORDERS = new KeyMapping("key.fundamentum.hire_orders", InputConstants.Type.KEYSYM, key(GLFW.GLFW_KEY_J), CATEGORY);
     /** Opens the stats screen; unbound until the player picks a key. */
     public static final KeyMapping STATS = new KeyMapping("key.fundamentum.stats", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY);
 
@@ -30,7 +30,7 @@ public final class Keys {
     public static final KeyMapping QUESTS = new KeyMapping("key.fundamentum.quests", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY);
 
     /** Hold to see every party tracker row and scroll them with the mouse wheel. O, since P opens Social Interactions. */
-    public static final KeyMapping PARTY = new KeyMapping("key.fundamentum.party", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O, CATEGORY);
+    public static final KeyMapping PARTY = new KeyMapping("key.fundamentum.party", InputConstants.Type.KEYSYM, key(GLFW.GLFW_KEY_O), CATEGORY);
 
     /** Opens the HUD editor; unbound until the player picks a key. */
     public static final KeyMapping HUD_EDITOR = new KeyMapping("key.fundamentum.hud_editor", InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), CATEGORY);
@@ -47,6 +47,15 @@ public final class Keys {
         event.register(QUESTS);
         event.register(HUD_EDITOR);
         event.register(PARTY);
+    }
+
+    /**
+     * A default key: bound only when a mod that depends on Fundamentum is installed or the {@code default_keys} system is
+     * on, so Fundamentum alone takes no keys. Read once, as the key mappings are made.
+     */
+    public static int key(int glfw) {
+        return com.fundamentum.system.Systems.dependentsPresent() || com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.DEFAULT_KEYS)
+            ? glfw : InputConstants.UNKNOWN.getValue();
     }
 
     private Keys() {}
