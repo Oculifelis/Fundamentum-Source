@@ -111,6 +111,8 @@ public final class ThrownWeapons {
 
     /** Makes the item with this id a thrown weapon with these code defaults (data still lays over them). */
     public static void register(ResourceLocation item, ThrownStats stats) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("thrown"));
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("boomerangs"));
         REGISTERED.put(item, stats);
         RESOLVED.remove(item);
     }

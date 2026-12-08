@@ -125,6 +125,7 @@ public final class Gauntlets {
     }
 
     public static void register(Item item, GauntletDefinition def) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.enchantments("gauntlets"));
         CODE.put(item, def);
     }
 

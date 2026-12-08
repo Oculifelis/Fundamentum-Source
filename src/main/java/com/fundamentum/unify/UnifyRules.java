@@ -48,6 +48,8 @@ public final class UnifyRules {
     final Set<String> tags = new LinkedHashSet<>();
     final Set<FId> ignoreTags = new LinkedHashSet<>();
     final Set<FId> ignoreItems = new LinkedHashSet<>();
+    /** Items always treated as the same thing as the rest of their tag, even when their name says otherwise. */
+    final Set<FId> duplicateItems = new LinkedHashSet<>();
     final Map<String, Material> materials = new LinkedHashMap<>();
 
     /** Mods in priority order, best first. */
@@ -56,6 +58,7 @@ public final class UnifyRules {
     public Set<String> tagPatterns() { return Set.copyOf(tags); }
     public Set<FId> ignoredTags() { return Set.copyOf(ignoreTags); }
     public Set<FId> ignoredItems() { return Set.copyOf(ignoreItems); }
+    public Set<FId> duplicateItems() { return Set.copyOf(duplicateItems); }
 
     /** The override for a material, also found by the name without a leading {@code raw_}; null when none. */
     public Material material(String name) {
@@ -95,6 +98,7 @@ public final class UnifyRules {
             tags.clear();
             ignoreTags.clear();
             ignoreItems.clear();
+            duplicateItems.clear();
             materials.clear();
         }
         if (o.has("mods")) {
@@ -105,6 +109,7 @@ public final class UnifyRules {
         if (o.has("tags")) tags.addAll(strings(o.get("tags")));
         if (o.has("ignore_tags")) for (String s : strings(o.get("ignore_tags"))) addId(ignoreTags, s);
         if (o.has("ignore_items")) for (String s : strings(o.get("ignore_items"))) addId(ignoreItems, s);
+        if (o.has("duplicate_items")) for (String s : strings(o.get("duplicate_items"))) addId(duplicateItems, s);
         if (o.has("materials")) {
             for (Map.Entry<String, JsonElement> m : o.getAsJsonObject("materials").entrySet()) {
                 materials.computeIfAbsent(m.getKey(), k -> new Material()).merge(m.getValue().getAsJsonObject());

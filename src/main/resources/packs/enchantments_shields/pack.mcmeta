@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.enchantments_shields.description",
+      "fallback": "The shield enchantments on the enchanting table, in loot and in trades"
+    },
+    "pack_format": 48
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.enchantments_whips.description",
+      "fallback": "The whip enchantments on the enchanting table, in loot and in trades"
+    },
+    "pack_format": 48
+  }
+}
