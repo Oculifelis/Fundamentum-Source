@@ -1,0 +1,16 @@
+{
+  "pack": {
+    "description": {
+      "translate": "pack.fundamentum.slot_hook.description",
+      "fallback": "The hook accessory slot on players"
+    },
+    "min_format": [
+      107,
+      1
+    ],
+    "max_format": [
+      107,
+      1
+    ]
+  }
+}

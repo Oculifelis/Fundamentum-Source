@@ -84,6 +84,7 @@ public final class Slots {
 
     /** Lets {@code test} allow more items into a slot type than its {@code #curios:<slot>} tag holds. */
     public static void validator(String slot, Predicate<ItemStack> test) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.slot(slot));
         VALIDATORS.computeIfAbsent(slot, k -> new CopyOnWriteArrayList<>()).add(test);
     }
 
