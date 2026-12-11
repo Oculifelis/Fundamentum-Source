@@ -1,5 +1,6 @@
 package com.fundamentum.thrown;
 
+import net.minecraft.world.entity.EntityType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -11,6 +12,13 @@ public final class ThrownWeaponsClient {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ThrownWeapons.THROWN_WEAPON.get(), ThrownWeaponRenderer::new);
+        for (var type : ThrownWeapons.drawnAsItem()) {
+            register(event, type.get());
+        }
+    }
+
+    private static <T extends ThrownWeapon> void register(EntityRenderersEvent.RegisterRenderers event, EntityType<T> type) {
+        event.registerEntityRenderer(type, context -> new ThrownWeaponRenderer<T>(context));
     }
 
     private ThrownWeaponsClient() {}

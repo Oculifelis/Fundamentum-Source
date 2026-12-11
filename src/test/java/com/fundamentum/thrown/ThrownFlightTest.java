@@ -156,4 +156,33 @@ class ThrownFlightTest {
         WhipVec r = ThrownFlight.reflect(new WhipVec(1, -1, 0), new WhipVec(0, 1, 0));
         assertEquals(new WhipVec(1, 1, 0), r);
     }
+
+    @Test
+    void aKnifeWithBouncesGlancesThenSticks() {
+        ThrownStats s = new ThrownStats(1.5, 0.05, 0, 4, 1, true, false, false, 200, null, 2, 0, 0.25, false);
+        ThrownFlight f = new ThrownFlight(s);
+        assertEquals(2, f.bouncesLeft());
+        assertEquals(ThrownFlight.BlockResult.GLANCE, f.onBlock());
+        assertEquals(ThrownFlight.BlockResult.GLANCE, f.onBlock());
+        assertEquals(ThrownFlight.BlockResult.STICK, f.onBlock());
+    }
+
+    @Test
+    void aKnifeWithBouncesRicochetsOffCreatures() {
+        ThrownStats s = new ThrownStats(1.5, 0.05, 0, 4, 1, false, false, false, 200, null, 1, 0, 0.25, false);
+        ThrownFlight f = new ThrownFlight(s);
+        assertEquals(ThrownFlight.HitResult.RICOCHET, f.onHit());
+        f.ricochet(5);
+        assertEquals(0, f.bouncesLeft());
+        assertEquals(ThrownFlight.HitResult.FALL, f.onHit());
+    }
+
+    @Test
+    void stuckInACreatureIsStuck() {
+        ThrownFlight f = new ThrownFlight(ThrownStats.DEFAULT);
+        f.stickInCreature();
+        assertTrue(f.stuck());
+        f.unstick();
+        assertFalse(f.stuck());
+    }
 }

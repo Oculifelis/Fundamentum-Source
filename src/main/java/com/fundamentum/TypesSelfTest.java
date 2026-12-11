@@ -53,6 +53,10 @@ final class TypesSelfTest {
     private static final Identifier SNOW_GOLEM = Identifier.withDefaultNamespace("snow_golem");
     private static final List<String> RESULTS = new ArrayList<>();
     private static final AtomicInteger FINISHERS = new AtomicInteger();
+    /** Thrown spear hits the on_spear_hit listener saw (it adds 5 damage). */
+    private static final AtomicInteger SPEAR_HITS = new AtomicInteger();
+    private static @Nullable LivingEntity spearTarget;
+    private static float spearTargetHealth;
 
     private static int start = -1;
     private static @Nullable FakePlayer player;
@@ -71,6 +75,12 @@ final class TypesSelfTest {
         // Code half of the test gauntlet: a hook and stats the data file overrides (finisher x1 here, x2 in the data).
         Gauntlets.register(Items.BRICK, new Gauntlets.GauntletDefinition(5, 20, 0, new Gauntlets.Finisher(1.0, null, 0, 0, 0), false)
             .withHook((p, t, g, d) -> FINISHERS.incrementAndGet()));
+        com.fundamentum.enchant.FEnchantments.listen("on_spear_hit", hook -> {
+            if ("thrown".equals(hook.mode) && hook.stack.is(Items.IRON_SPEAR)) {
+                SPEAR_HITS.incrementAndGet();
+                hook.damage += 5;
+            }
+        });
         NeoForge.EVENT_BUS.addListener(TypesSelfTest::tick);
     }
 
@@ -143,7 +153,17 @@ final class TypesSelfTest {
                 target.discard();
             }
             case 150 -> spears(level, p);
-            case 152 -> {
+            case 170 -> {
+                LivingEntity husk = spearTarget;
+                float lost = husk == null ? 0 : spearTargetHealth - (husk.isAlive() ? husk.getHealth() : 0);
+                report("a thrown spear hit fires on_spear_hit and takes its damage", SPEAR_HITS.get() == 1 && lost > 10.0F,
+                    "hooks " + SPEAR_HITS.get() + ", lost " + lost);
+                if (husk != null) {
+                    husk.discard();
+                }
+                level.getEntitiesOfClass(ThrownSpear.class, new AABB(AT).inflate(24)).forEach(ThrownSpear::discard);
+            }
+            case 172 -> {
                 long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
                 LOG.info("TYPESTEST DONE {}/{}", passed, RESULTS.size());
                 forceArea(level, false);
@@ -322,6 +342,8 @@ final class TypesSelfTest {
 
         Spears.SpearThrow def = Spears.throwOf(spear);
         report("the spear throw data file loads", def != null && def.damage() == 8.0 && def.chargeTicks() == 10 && def.sneak(), "def " + def);
+        report("isThrowable tells thrown spears from the rest", Spears.isThrowable(spear) && !Spears.isThrowable(new ItemStack(Items.STONE_SPEAR)),
+            "");
         if (def != null) {
             ThrownSpear thrown = Spears.throwSpear(p, spear, def, 20);
             report("a drawn spear is thrown as a spear entity and leaves the hand", thrown != null && thrown.isAlive()
@@ -330,6 +352,21 @@ final class TypesSelfTest {
             if (thrown != null) {
                 thrown.discard();
             }
+            // A second throw at a husk three blocks ahead: the on_spear_hit listener adds 5 to its 8 (about 7.9 after armor without it).
+            Mob husk = EntityTypes.HUSK.create(level, EntitySpawnReason.COMMAND);
+            husk.snapTo(AT.getX() + 0.5, AT.getY(), AT.getZ() + 3.5, 180.0F, 0.0F);
+            husk.setNoAi(true);
+            husk.setPersistenceRequired();
+            husk.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(100);
+            husk.setHealth(100);
+            level.addFreshEntity(husk);
+            spearTarget = husk;
+            spearTargetHealth = husk.getHealth();
+            ItemStack second = new ItemStack(Items.IRON_SPEAR);
+            p.setItemInHand(InteractionHand.MAIN_HAND, second);
+            p.snapTo(AT.getX() + 0.5, AT.getY(), AT.getZ() + 0.5, 0.0F, 0.0F);
+            p.setYHeadRot(0.0F);
+            Spears.throwSpear(p, second, def, 20);
         }
     }
 

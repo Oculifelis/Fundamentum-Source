@@ -1,9 +1,12 @@
 package com.fundamentum.thrown;
 
+import net.minecraft.core.Holder;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 
 /**
@@ -20,5 +23,11 @@ public class ThrownWeaponItem extends Item {
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         return ThrownWeapons.throwFrom(level, player, hand, (l, stack) -> new ThrownWeapon(ThrownWeapons.THROWN_WEAPON.get(), l));
+    }
+
+    /** Also Mending, Unbreaking and Infinity when the item is in {@code #fundamentum:thrown_enchantable}. */
+    @Override
+    public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+        return super.supportsEnchantment(stack, enchantment) || ThrownWeapons.takesEnchantment(stack, enchantment);
     }
 }
