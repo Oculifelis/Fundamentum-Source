@@ -168,6 +168,17 @@ public final class RecipeViewSelfTest {
         check(portal != null && portal.slots().size() == 2 && portal.catalysts().size() == 3, "portal crafting category declared");
         check(portal != null && portal.build() != null, "portal crafting builds without client data");
 
+        // the viewer pages added for loot, cures, reactions, moons and events (text pages have no slots)
+        for (String id : new String[] {"fundamentum:boss_bag", "fundamentum:loot_additions", "fundamentum:effect_cures", "fundamentum:element_reactions", "fundamentum:moons", "fundamentum:night_events"}) {
+            ViewCategory<?> v = RecipeViews.find(id);
+            check(v != null, "category declared: " + id);
+            if (v == null) continue;
+            check(!v.icon().isEmpty(), id + " has an icon");
+            check(v.width() >= 18 && v.height() >= 18, id + " has an area");
+            check(!v.title().getString().isEmpty(), id + " has a title");
+            check(v.build() != null, id + " builds without client data");
+        }
+
         // the adapters are in the jar
         ClassLoader cl = RecipeViewSelfTest.class.getClassLoader();
         for (String a : ADAPTERS) check(cl.getResource(a) != null, "adapter compiled: " + a);

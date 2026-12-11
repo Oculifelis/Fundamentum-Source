@@ -39,9 +39,14 @@ public final class Parry {
         FLife.serverStopped(s -> OPEN.clear());
     }
 
-    /** Opens a parry window of {@code ticks} for {@code defender} (server side), replacing any open one. */
+    /**
+     * Opens a parry window of {@code ticks}, times the defender's parry_window, for {@code defender} (server side),
+     * replacing any open one.
+     */
     public static void open(LivingEntity defender, ItemStack weapon, int ticks, double knockback, int staggerTicks, boolean reflect) {
-        if (defender.level().isClientSide() || ticks <= 0) return;
+        if (defender.level().isClientSide()) return;
+        ticks = (int) Math.round(ticks * com.fundamentum.attribute.DefenceStats.value(defender, com.fundamentum.attribute.StatAttributes.PARRY_WINDOW));
+        if (ticks <= 0) return;
         OPEN.put(defender, new Window(weapon.copy(), defender.level().getGameTime() + ticks, knockback, staggerTicks, reflect));
     }
 

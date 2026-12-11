@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class WandCostMixin {
     private static final float MIN_FACTOR = 0.1F;
 
-    @Inject(method = "costFactor", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "costFactor", at = @At("RETURN"), cancellable = true, require = 0)
     private static void fundamentum$aspectDiscount(ItemStack wand, Player player, ResourceKey<?> aspect, boolean crafting, CallbackInfoReturnable<Float> cir) {
         if (player == null) return;
         float off = AspectDiscounts.percentFor(player, aspect.identifier()) / 100.0F;
