@@ -35,13 +35,15 @@ import java.util.Locale;
  * </pre>
  * A rule's {@code when} is an activity name (sprinting, swimming, sneaking, moving, still, in_water, underwater,
  * in_rain, on_fire, in_lava, sleeping), any condition object, or a list of them that must all hold. A climate rule
- * moves the value a share ({@code rate}) of the way toward {@code reading * scale + offset} each second.
+ * moves the value a share ({@code rate}) of the way toward {@code reading * scale + offset} each second. A rule may name
+ * a stat ({@code "stat": "fundamentum:thirst_efficiency"}): an amount rule's drain is divided by that stat, and a climate
+ * rule's rate is multiplied by 1 minus it (see com.fundamentum.attribute.SurvivalStats).
  */
 public record Meter(FId id, FId stat, double min, double max, double start, double respawn, boolean resetOnDeath, boolean creative,
                     List<Rule> rules, List<Consume> consume, List<DrinkBlock> drinkBlocks, List<Threshold> thresholds, Hud hud, String json) {
 
     /** One drain or fill rule. {@code climate} is null for a plain amount rule. */
-    public record Rule(double amount, JsonElement when, String climate, double scale, double offset, double rate) { }
+    public record Rule(double amount, JsonElement when, String climate, double scale, double offset, double rate, FId stat) { }
 
     /** Items that change the meter when eaten or drunk. Entries are item ids and {@code #tag} ids. */
     public record Consume(List<String> items, double amount) { }
@@ -88,7 +90,8 @@ public record Meter(FId id, FId stat, double min, double max, double start, doub
                     throw new IllegalArgumentException("climate rule value must be temperature or humidity, not " + climate);
                 }
             }
-            rules.add(new Rule(num(r, "amount", 0), r.get("when"), climate, num(r, "scale", 1), num(r, "offset", 0), num(r, "rate", 0.1)));
+            rules.add(new Rule(num(r, "amount", 0), r.get("when"), climate, num(r, "scale", 1), num(r, "offset", 0), num(r, "rate", 0.1),
+                r.has("stat") ? FId.of(r.get("stat").getAsString()) : null));
         }
         List<Consume> consume = new ArrayList<>();
         for (JsonElement e : list(o.get("consume"))) {

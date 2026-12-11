@@ -152,6 +152,11 @@ public final class Gauntlets {
     public static final BetterCombat.WeaponType BETTER_COMBAT = BetterCombat.register("gauntlet", GAUNTLETS,
         ResourceLocation.fromNamespaceAndPath("fundamentum", "gauntlet"), BetterCombat.LeftClick.BETTER_COMBAT);
 
+    static {
+        // A data file or register() makes any item a gauntlet, in the tag or not.
+        BetterCombat.members(BETTER_COMBAT, stack -> def(stack) != null);
+    }
+
     // ------------------------------------------------------------------------------------------------ punches
     private static void attack(AttackEntityEvent e) {
         Player player = e.getEntity();
