@@ -1,0 +1,26 @@
+{
+  "item": "minecraft:nether_brick",
+  "combo_length": 2,
+  "combo_window": 60,
+  "punch_rate": 100,
+  "finisher": {
+    "damage_multiplier": 2.0,
+    "bonus_damage": 4,
+    "knockback": 0.5,
+    "effects": [
+      {"id": "minecraft:weakness", "duration": 100},
+      {"id": "minecraft:slowness", "duration": 100, "amplifier": 0, "stack": true, "max_amplifier": 3}
+    ],
+    "self_effects": ["minecraft:haste"],
+    "actions": [{"id": "covtest:mark", "n": 2}],
+    "ignite_seconds": 3,
+    "lift": 0.6,
+    "pull": 0.8,
+    "area_radius": 3,
+    "area_damage_fraction": 0.5,
+    "area_effects": true,
+    "burst_color": "#FF4A1C",
+    "burst_count": 12,
+    "charged": "no_bonus"
+  }
+}
