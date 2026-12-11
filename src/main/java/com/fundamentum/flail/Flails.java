@@ -117,6 +117,7 @@ public final class Flails {
         final FlailSpec spec;
         final FlailSim sim;
         boolean useDown;
+        boolean sneakDown;
         int useTicks;
         int side = 1;
         boolean swinging;
@@ -157,8 +158,13 @@ public final class Flails {
      * keeps the item's own attack and use.
      */
     public static boolean takesInput(ItemStack stack) {
+        return takesInput(stack, false);
+    }
+
+    /** Whether use (with {@code sneak} held or not) is the flail's: false when its {@code "sneak_use"} is {@code "item"}. */
+    public static boolean takesInput(ItemStack stack, boolean sneak) {
         FlailSpec spec = spec(stack);
-        return spec != null && spec.headHits;
+        return spec != null && spec.headHits && !(sneak && "item".equals(spec.sneakUse));
     }
 
     /** The flail whose hit effects ride on a plain attack with this stack: none for a head with no hitbox. */
@@ -286,16 +292,32 @@ public final class Flails {
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound(s.spec.swingSound), SoundSource.PLAYERS, 0.8F,
             (float) (1.1 / Math.sqrt(s.spec.inertia)));
         send(player, s, StatePayload.SWING, s.side);
+        ItemStack stack = player.getMainHandItem();
+        for (FlailHooks h : hooksFor(s.item, s.spec)) {
+            h.swung(player, stack, s.spec, s.side, visualOnly);
+        }
     }
 
     /** Use went down or up with a flail in hand. */
     public static void use(ServerPlayer player, boolean down) {
+        use(player, down, false);
+    }
+
+    /** Use went down or up with a flail in hand, {@code sneak} held or not (see {@link FlailSpec#sneakUse}). */
+    public static void use(ServerPlayer player, boolean down, boolean sneak) {
         ItemStack stack = player.getMainHandItem();
-        if (!takesInput(stack)) {
+        if (!takesInput(stack, sneak && down)) {
             return;
         }
         State s = state(player, stack);
         if (s == null) {
+            return;
+        }
+        if (down && sneak && "hook".equals(s.spec.sneakUse) || !down && s.sneakDown) {
+            s.sneakDown = down;
+            for (FlailHooks h : hooksFor(s.item, s.spec)) {
+                h.sneakUsed(player, stack, s.spec, down);
+            }
             return;
         }
         if (down) {
@@ -314,12 +336,21 @@ public final class Flails {
             send(player, s, StatePayload.RELEASE, (float) s.sim.charge);
             player.getCooldowns().addCooldown(stack, s.spec.cooldown);
             player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+            for (FlailHooks h : hooksFor(s.item, s.spec)) {
+                h.released(player, stack, s.spec, s.sim.charge);
+                if (s.sim.mode == FlailSim.Mode.LAUNCH) {
+                    h.launched(player, stack, s.spec, s.sim.charge);
+                }
+            }
         } else if (s.spec.launch != null) {
             s.sim.launch(0);
             send(player, s, StatePayload.LAUNCH, 0);
             player.getCooldowns().addCooldown(stack, s.spec.cooldown);
             player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound(s.spec.swingSound), SoundSource.PLAYERS, 0.8F, 0.8F);
+            for (FlailHooks h : hooksFor(s.item, s.spec)) {
+                h.launched(player, stack, s.spec, 0);
+            }
         }
     }
 
@@ -352,6 +383,9 @@ public final class Flails {
                 sim.startSpin();
                 s.lastHit.clear();
                 send(player, s, StatePayload.SPIN, 0);
+                for (FlailHooks h : hooksFor(s.item, s.spec)) {
+                    h.spun(player, stack, s.spec);
+                }
             }
         }
         // Better Combat's attack: the chain follows it on screen, its hits are Better Combat's.
@@ -684,10 +718,11 @@ public final class Flails {
     }
 
     /** Client to server: use went down or up with a flail in hand. */
-    public record UsePayload(boolean down) implements CustomPacketPayload {
+    public record UsePayload(boolean down, boolean sneak) implements CustomPacketPayload {
         public static final CustomPacketPayload.Type<UsePayload> TYPE =
             new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("fundamentum", "flail_use"));
-        public static final StreamCodec<ByteBuf, UsePayload> STREAM_CODEC = ByteBufCodecs.BOOL.map(UsePayload::new, UsePayload::down);
+        public static final StreamCodec<ByteBuf, UsePayload> STREAM_CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, UsePayload::down,
+            ByteBufCodecs.BOOL, UsePayload::sneak, UsePayload::new);
 
         @Override
         public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
@@ -696,7 +731,7 @@ public final class Flails {
 
         static void handle(UsePayload payload, IPayloadContext context) {
             if (context.player() instanceof ServerPlayer player) {
-                use(player, payload.down());
+                use(player, payload.down(), payload.sneak());
             }
         }
     }

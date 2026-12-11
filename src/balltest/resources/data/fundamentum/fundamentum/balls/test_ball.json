@@ -1,0 +1,13 @@
+{
+  "drag": 0,
+  "bounciness": 0.6,
+  "friction": 0,
+  "mass": 2,
+  "default_hit": { "impulse": 0.6, "lift": 0 },
+  "hits": [
+    { "tag": "#fundamentum:ball_test_bats", "impulse": 1.2, "lift": 0 },
+    { "item": "minecraft:stick", "impulse": 2, "lift": 0 }
+  ],
+  "item": "minecraft:slime_ball",
+  "lost": "return"
+}
