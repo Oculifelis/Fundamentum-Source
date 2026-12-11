@@ -1,16 +1,22 @@
 package com.fundamentum.flail;
 
+import com.fundamentum.scythe.ScytheHooks;
 import com.fundamentum.scythe.ScytheSpec;
 import com.fundamentum.scythe.Scythes;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -45,6 +51,75 @@ final class FlailSelfTest {
     }
 
     private record Case(String name, Item item, double ahead, int ticks, Act act, Check check) {}
+
+    /** What the test hooks saw: "swung", "spun", "released", "launched", "sneak down", "sneak up", "move whirl", "landed attack", ... */
+    private static final Set<String> SEEN = ConcurrentHashMap.newKeySet();
+    /** While true, the iron hoe's crescent wave hook takes the wave over (the built-in wave is skipped). */
+    private static volatile boolean ownWave;
+
+    private static void hooks() {
+        FlailHooks flail = new FlailHooks() {
+            @Override
+            public void swung(ServerPlayer player, ItemStack stack, FlailSpec spec, int side, boolean visualOnly) {
+                SEEN.add("swung");
+            }
+
+            @Override
+            public void spun(ServerPlayer player, ItemStack stack, FlailSpec spec) {
+                SEEN.add("spun");
+            }
+
+            @Override
+            public void released(ServerPlayer player, ItemStack stack, FlailSpec spec, double charge) {
+                SEEN.add("released");
+            }
+
+            @Override
+            public void launched(ServerPlayer player, ItemStack stack, FlailSpec spec, double charge) {
+                SEEN.add("launched");
+            }
+
+            @Override
+            public void sneakUsed(ServerPlayer player, ItemStack stack, FlailSpec spec, boolean down) {
+                SEEN.add(down ? "sneak down" : "sneak up");
+            }
+        };
+        for (String path : List.of("example_flail_links", "example_flail_hybrid", "example_flail_launch")) {
+            Flails.hooks(Identifier.fromNamespaceAndPath("fundamentum", path), flail);
+        }
+        ScytheHooks scythe = new ScytheHooks() {
+            @Override
+            public void landed(ServerPlayer player, ItemStack stack, ScytheSpec spec, LivingEntity target, String move, float dealt) {
+                if (dealt > 0) {
+                    SEEN.add("landed " + move);
+                }
+            }
+
+            @Override
+            public void moveUsed(ServerPlayer player, ItemStack stack, ScytheSpec spec, String move) {
+                SEEN.add("move " + move);
+            }
+
+            @Override
+            public boolean crescentWave(ServerPlayer player, ItemStack stack, ScytheSpec spec, Vec3 start, Vec3 dir) {
+                SEEN.add("own wave");
+                return ownWave;
+            }
+        };
+        Scythes.hooks(Identifier.fromNamespaceAndPath("fundamentum", "example_scythe"), scythe);
+        Scythes.hooks(Identifier.withDefaultNamespace("iron_hoe"), scythe);
+    }
+
+    private static Check saw(String... keys) {
+        return (p, z, before) -> {
+            for (String k : keys) {
+                if (!SEEN.contains(k)) {
+                    return "no \"" + k + "\", saw " + SEEN;
+                }
+            }
+            return null;
+        };
+    }
 
     private static List<Case> cases() {
         Item pendulum = item("example_flail_pendulum"), links = item("example_flail_links"), launch = item("example_flail_launch");
@@ -104,6 +179,19 @@ final class FlailSelfTest {
                     Flails.use(p, false);
                 }
             }, hurt),
+            new Case("swing, spin, let go and launch fire their flail hooks", links, 30.0, 2, (p, t) -> { }, saw("swung", "spun", "released", "launched")),
+            new Case("sneak and use goes to the flail's hook (\"sneak_use\": \"hook\")", links, 30.0, 8, (p, t) -> {
+                if (t == 5) {
+                    p.setShiftKeyDown(true);
+                    Flails.use(p, true, true);
+                } else if (t == 6) {
+                    Flails.use(p, false, true);
+                    FlailSim sim = Flails.sim(p);
+                    if (sim != null && sim.mode != FlailSim.Mode.IDLE) {
+                        throw new IllegalStateException("sneak use started a flail move: " + sim.mode);
+                    }
+                }
+            }, saw("sneak down", "sneak up")),
             new Case("a flail on cooldown doesn't swing again", links, 30.0, 12, (p, t) -> {
                 if (t == 5 && !Flails.swing(p)) {
                     throw new IllegalStateException("first swing refused");
@@ -119,6 +207,12 @@ final class FlailSelfTest {
                     Scythes.use(p, false, false);
                 }
             }, hurt),
+            new Case("scythe hooks see the move used and the hit it landed", scythe, 30.0, 2, (p, t) -> { }, saw("move whirl", "landed whirl")),
+            new Case("a plain scythe attack lands as \"attack\"", scythe, 1.5, 8, (p, t) -> {
+                if (t == 5) {
+                    p.level().getEntitiesOfClass(Zombie.class, p.getBoundingBox().inflate(4)).forEach(p::attack);
+                }
+            }, saw("landed attack")),
             new Case("scythe reap pull drags a zombie in", scythe, 5.0, 8, (p, t) -> {
                 if (t == 5) {
                     Scythes.use(p, true, true);
@@ -131,6 +225,16 @@ final class FlailSelfTest {
                     Scythes.use(p, false, false);
                 }
             }, hurt),
+            // waits out the 60 tick cooldown of the wave before it
+            new Case("a crescent wave hook can take the wave over", Items.IRON_HOE, 6.0, 70, (p, t) -> {
+                if (t == 45) {
+                    SEEN.remove("own wave");
+                    ownWave = true;
+                    Scythes.use(p, true, false);
+                    Scythes.use(p, false, false);
+                    ownWave = false;
+                }
+            }, (p, z, before) -> !SEEN.contains("own wave") ? "the hook was not asked" : z.getHealth() < before ? "the built-in wave still flew" : null),
             new Case("backswing sweeps the arc", Items.IRON_HOE, 2.0, 8, (p, t) -> {
                 if (t == 5) {
                     ScytheSpec spec = Scythes.spec(p.getMainHandItem());
@@ -165,6 +269,7 @@ final class FlailSelfTest {
         if (!Boolean.getBoolean("fundamentum.flailtest")) {
             return;
         }
+        hooks();
         NeoForge.EVENT_BUS.addListener(FlailSelfTest::tick);
     }
 
@@ -190,6 +295,12 @@ final class FlailSelfTest {
             report("two scythe moves on use are rejected", bad, bad ? "left out" : "it loaded");
             boolean good = Scythes.spec(new ItemStack(item("example_scythe"))) != null && Scythes.spec(new ItemStack(Items.IRON_HOE)) != null;
             report("good scythe files load", good, "example and wave scythe");
+            ScytheSpec plain = Scythes.spec(new ItemStack(Items.STONE_HOE));
+            boolean typeOnly = plain != null && plain.whirl == null && plain.reapPull == null && plain.crescentWave == null && plain.inputs.isEmpty();
+            report("a scythe file with no moves loads as a type-only scythe", typeOnly, plain == null ? "left out" : "inputs " + plain.inputs);
+            FlailSpec ks = Flails.spec(new ItemStack(item("example_flail_links")));
+            boolean keys = ks != null && "hook".equals(ks.sneakUse) && !ks.draw;
+            report("\"sneak_use\" and \"draw\" read", keys, ks == null ? "no spec" : ks.sneakUse + ", draw " + ks.draw);
             int flails = 0;
             for (FlailPhysics ph : FlailPhysics.values()) {
                 FlailSpec s = Flails.spec(new ItemStack(item("example_flail_" + ph.id())));
@@ -204,7 +315,7 @@ final class FlailSelfTest {
             report("every example flail resolves", flails == 6 && Flails.errors().isEmpty(), flails + "/6, errors " + Flails.errors());
         }
         if (index >= cases.size()) {
-            LOG.info("FLAILTEST DONE {}/{}", passed, cases.size() + 3);
+            LOG.info("FLAILTEST DONE {}/{}", passed, cases.size() + 5);
             server.halt(false);
             index = Integer.MAX_VALUE / 2;
             return;

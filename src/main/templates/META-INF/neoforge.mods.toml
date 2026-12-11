@@ -21,6 +21,9 @@ config="fundamentum.mixins.json"
 [[mixins]]
 config="fundamentum-thaumaturge.mixins.json"
 
+[[mixins]]
+config="fundamentum-aura.mixins.json"
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"

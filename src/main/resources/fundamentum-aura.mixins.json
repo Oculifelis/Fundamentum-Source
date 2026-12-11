@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.fundamentum.compat.aura.mixin",
+  "plugin": "com.fundamentum.compat.aura.mixin.AuraMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AuraTickMixin", "AuraLookupMixin", "AuraReadoutMixin"],
+  "injectors": {"defaultRequire": 0}
+}

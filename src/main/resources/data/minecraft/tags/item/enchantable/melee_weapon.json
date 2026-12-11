@@ -5,5 +5,8 @@
     "#fundamentum:gauntlets",
     "#fundamentum:flails",
     "#fundamentum:scythes"
+  ],
+  "remove": [
+    "#fundamentum:gauntlets_no_melee_weapon"
   ]
 }

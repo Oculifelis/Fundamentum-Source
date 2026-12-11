@@ -75,7 +75,7 @@ dependencies {
     // Thaumaturge is optional: compiled against its jar only (compat/thaum, loaded behind a ModList check); never in the jar.
     // gradlew runServer -Ptransfertest -Pwiththaum also loads it, so the self-test checks the essentia bridge.
     compileOnly files(project.findProperty('thaumjar') ?: 'H:/AI_MC_Modding/Sutura/libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar')
-    if (project.hasProperty('withthaum')) {
+    if (project.hasProperty('withthaum') || (project.hasProperty('aurahooktest') && !project.hasProperty('nothaum'))) {
         localRuntime files(project.findProperty('thaumjar') ?: 'H:/AI_MC_Modding/Sutura/libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar',
             project.findProperty('lithojar') ?: 'H:/AI_MC_Modding/Automagy/libs/lithostitched-1.8.1-neoforge-26.1.jar')
     }
@@ -241,6 +241,11 @@ neoForge {
                 systemProperty 'fundamentum.discounttest', 'true'
                 gameDirectory = project.file('run-discounttest')
             }
+            // gradlew runServer -Paurahooktest: other mods raising a chunk's Thaumaturge aura base and regrowth (aura/AuraHookSelfTest), stops the server when done; -Pnothaum runs it without Thaumaturge
+            if (project.hasProperty('aurahooktest')) {
+                systemProperty 'fundamentum.aurahooktest', 'true'
+                gameDirectory = project.file(project.hasProperty('nothaum') ? 'run-aurahooktest-nothaum' : 'run-aurahooktest')
+            }
             // gradlew runServer -Pgoaltest: data-driven mob goals and their behaviour (MobGoalSelfTest), stops the server when done
             if (project.hasProperty('goaltest')) {
                 systemProperty 'fundamentum.goaltest', 'true'
@@ -275,6 +280,11 @@ neoForge {
             if (project.hasProperty('utilitytest')) {
                 systemProperty 'fundamentum.utilitytest', 'true'
                 gameDirectory = project.file('run-utilitytest')
+            }
+            // gradlew runServer -Pballtest: the physics ball (ball/BallSelfTest), stops the server when done
+            if (project.hasProperty('balltest')) {
+                systemProperty 'fundamentum.balltest', 'true'
+                gameDirectory = project.file('run-balltest')
             }
             // gradlew runServer -Pmovementtest: the movement stats on climbing and sprinting (attribute/MovementSelfTest), stops the server when done
             if (project.hasProperty('movementtest')) {
@@ -567,6 +577,11 @@ if (project.hasProperty('transfertest')) {
     sourceSets.main.java.srcDir 'src/transfertest/java'
     sourceSets.main.resources.srcDir 'src/transfertest/resources'
 }
+// The aura base hook test, only in -Paurahooktest runs
+if (project.hasProperty('aurahooktest')) {
+    sourceSets.main.java.srcDir 'src/aurahooktest/java'
+}
+
 // The aspect discount test's code and data, only in -Pdiscounttest runs
 if (project.hasProperty('discounttest')) {
     sourceSets.main.java.srcDir 'src/discounttest/java'
@@ -605,6 +620,11 @@ if (project.hasProperty('defencetest')) {
 if (project.hasProperty('utilitytest')) {
     sourceSets.main.java.srcDir 'src/utilitytest/java'
 }
+// The physics ball test's code and data, only in -Pballtest runs
+if (project.hasProperty('balltest')) {
+    sourceSets.main.java.srcDir 'src/balltest/java'
+    sourceSets.main.resources.srcDir 'src/balltest/resources'
+}
 // The movement test's code, only in -Pmovementtest runs
 if (project.hasProperty('movementtest')) {
     sourceSets.main.java.srcDir 'src/movementtest/java'
@@ -625,6 +645,8 @@ if (project.hasProperty('offencetest')) {
 if (project.hasProperty('covtest')) {
     sourceSets.main.java.srcDir 'src/covtest/java'
     sourceSets.main.resources.srcDir 'src/covtest/resources'
+    // the test's gauntlet tags replace the empty ones in main (the test folder comes last, so its copy wins)
+    tasks.named('processResources').configure { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
 }
 // The 2.1.0 mount test's code and data, only in -Pmounttest runs
 if (project.hasProperty('mounttest')) {
