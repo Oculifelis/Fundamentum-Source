@@ -46,6 +46,7 @@ public final class LootAdditions {
     public static final class Addition {
         final List<Pattern> include = new ArrayList<>();
         final List<Pattern> exclude = new ArrayList<>();
+        final List<String> targets = new ArrayList<>();
         final float chance;
         final boolean replace;
         final @Nullable LootPools.Pool pool;
@@ -57,6 +58,7 @@ public final class LootAdditions {
         Addition(List<String> tables, float chance, boolean replace, @Nullable LootPools.Pool pool, @Nullable ResourceLocation poolId,
                 @Nullable ResourceLocation table, @Nullable JsonArray conditions) {
             for (String t : tables) {
+                this.targets.add(t);
                 if (t.startsWith("!")) this.exclude.add(glob(t.substring(1)));
                 else this.include.add(glob(t));
             }

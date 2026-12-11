@@ -21,7 +21,8 @@ import net.minecraftforge.registries.RegistryObject;
  * Fundamentum only holds the values: the mod that fires, reloads or explodes reads the final value and applies it.
  * Multipliers default to 1, chances and fractions to 0. Startup stat files ({@link StartupStats}) add more attributes,
  * under their own namespaces, while the game starts. With Apothic Attributes loaded, the stats it shares with us
- * (crit chance and damage, armour pierce, ranged damage, projectile speed) are its own, and our ids are aliases.
+ * (crit chance and damage, armour pierce, projectile speed, protection pierce and shred, and the stats ExtraStats applies)
+ * are its own, and our ids are aliases.
  */
 public final class StatAttributes {
     private static final DeferredRegister<Attribute> ATTRIBUTES = DeferredRegister.create(ForgeRegistries.ATTRIBUTES, "fundamentum");
@@ -32,6 +33,8 @@ public final class StatAttributes {
     /** Our name to Apothic's, for every stat that was folded into Apothic's. */
     private static final Map<String, String> FOLDED_IDS = new LinkedHashMap<>();
     private static final List<RegistryObject<Attribute>> FOLDED = new ArrayList<>();
+    /** Fundamentum names for Forge's own stats, always aliases (not counted as folded into Apothic). */
+    private static final Map<String, net.minecraft.resources.ResourceLocation> ALIASES = new LinkedHashMap<>();
 
     /** Chance (0 to 1) that a hit is critical. */
     public static final RegistryObject<Attribute> CRIT_CHANCE = shared("crit_chance", "crit_chance", 0, 0, 1);
@@ -95,6 +98,107 @@ public final class StatAttributes {
     public static final RegistryObject<Attribute> CARRY_CAPACITY = add("carry_capacity", 400, 0, 100000);
     /** Worn and held weight a player bears before their dodge counts as a medium or heavy load. */
     public static final RegistryObject<Attribute> LOAD_CAPACITY = add("load_capacity", 40, 0, 100000);
+    // ---- defence (applied by DefenceStats; every one changes nothing at its base value) ----
+    /** Fraction (0 to 1) cut from damage of the types in {@code #fundamentum:magic_resistance}. */
+    public static final RegistryObject<Attribute> MAGIC_RESISTANCE = add("magic_resistance", 0, 0, 1);
+    /** Flat damage dealt back to a creature that hits this one up close. */
+    public static final RegistryObject<Attribute> THORNS = add("thorns", 0, 0, 1024);
+    /** Fraction of the damage taken from a close hit that goes back to the attacker (1 = all of it). */
+    public static final RegistryObject<Attribute> THORNS_REFLECT = add("thorns_reflect", 0, 0, 10);
+    /** Fraction (0 to 1) cut from damage of the types in {@code #fundamentum:fall_resistance}. */
+    public static final RegistryObject<Attribute> FALL_RESISTANCE = add("fall_resistance", 0, 0, 1);
+    /** Fraction (0 to 1) cut from the time harmful effects last; 1 keeps them off entirely. */
+    public static final RegistryObject<Attribute> DEBUFF_RESISTANCE = add("debuff_resistance", 0, 0, 1);
+    /** Multiplier on the damage a shield block stops, never more than the whole hit. */
+    public static final RegistryObject<Attribute> SHIELD_BLOCK_POWER = add("shield_block_power", 1, 0, 16);
+    /** Protection points of the target's enchantments this creature's hits ignore. */
+    public static final RegistryObject<Attribute> PROT_PIERCE = shared("prot_pierce", "prot_pierce", 0, 0, 34);
+    /** Fraction of the target's enchantment protection this creature's hits ignore. */
+    public static final RegistryObject<Attribute> PROT_SHRED = shared("prot_shred", "prot_shred", 0, 0, 1);
+    // ---- Apothic-style stats (applied by ExtraStats unless Apothic Attributes owns them) ----
+
+    /** Chance (0 to 1) to dodge a hit from a creature or its projectile. Separate from the dodge roll and its DODGE_* stats. */
+    public static final RegistryObject<Attribute> DODGE_CHANCE = shared("dodge_chance", "dodge_chance", 0, 0, 1);
+    /** Share of the damage a close hit deals that heals the attacker. */
+    public static final RegistryObject<Attribute> LIFE_STEAL = shared("life_steal", "life_steal", 0, 0, 10);
+    /** Share of the damage a close hit deals that the attacker gains as a shield, up to half its max health. */
+    public static final RegistryObject<Attribute> OVERHEAL = shared("overheal", "overheal", 0, 0, 10);
+    /** Extra health for mods to read; Fundamentum applies nothing for it. */
+    public static final RegistryObject<Attribute> GHOST_HEALTH = shared("ghost_health", "ghost_health", 0, 0, 1000);
+    /** Multiplier on all healing this creature receives. */
+    public static final RegistryObject<Attribute> HEALING_RECEIVED = shared("healing_received", "healing_received", 1, 0, 1000);
+    /** Share of the target's current health added to each close hit. */
+    public static final RegistryObject<Attribute> CURRENT_HP_DAMAGE = shared("current_hp_damage", "current_hp_damage", 0, 0, 1);
+    /** Points of the target's armour each hit ignores. */
+    public static final RegistryObject<Attribute> FLAT_ARMOR_PIERCE = shared("flat_armor_pierce", "armor_pierce", 0, 0, 1000);
+    /** Multiplier on how fast bows, crossbows and tagged items draw. */
+    public static final RegistryObject<Attribute> DRAW_SPEED = shared("draw_speed", "draw_speed", 1, 0, 4);
+    /** Flat cold damage added to each close hit, which also slows the target. */
+    public static final RegistryObject<Attribute> COLD_DAMAGE = shared("cold_damage", "cold_damage", 0, 0, 1000);
+    /** Flat fire damage added to each close hit, which also sets the target alight. Not the Fire Affinity element stat. */
+    public static final RegistryObject<Attribute> FLAT_FIRE_DAMAGE = shared("flat_fire_damage", "fire_damage", 0, 0, 1000);
+    /** Multiplier on experience from creatures this player kills and blocks it breaks. */
+    public static final RegistryObject<Attribute> EXPERIENCE_GAINED = shared("experience_gained", "experience_gained", 1, 0, 1000);
+    /** Multiplier on mining speed. */
+    public static final RegistryObject<Attribute> MINING_SPEED = shared("mining_speed", "mining_speed", 1, 0, 10);
+    /** Above 0, the creature can glide with no elytra. */
+    public static final RegistryObject<Attribute> ELYTRA_FLIGHT = shared("elytra_flight", "elytra_flight", 0, 0, 1);
+    /** Above 0, the player can fly as in creative mode. Fundamentum turns flight on and off itself unless Apothic does. */
+    public static final RegistryObject<Attribute> CREATIVE_FLIGHT = shared("creative_flight", "creative_flight", 0, 0, 1);
+    // ---- Offence stats (applied by OffenceStats, ExtraStats and Parry) ----
+    /** Multiplier on the knockback this creature's hits deal. */
+    public static final RegistryObject<Attribute> KNOCKBACK_DEALT = add("knockback_dealt", 1, 0, 16);
+    /** Chance (0 to 1) that a close hit makes the target bleed for 5 seconds. */
+    public static final RegistryObject<Attribute> BLEED_CHANCE = add("bleed_chance", 0, 0, 1);
+    /** Chance (0 to 1) that a close hit staggers the target for a second. */
+    public static final RegistryObject<Attribute> STUN_CHANCE = add("stun_chance", 0, 0, 1);
+    /** Most health one hit's life steal can heal; 0 means no limit. */
+    public static final RegistryObject<Attribute> LIFESTEAL_CAP = add("lifesteal_cap", 0, 0, 1024);
+    /** Multiplier on how long the parry windows this creature opens stay open. */
+    public static final RegistryObject<Attribute> PARRY_WINDOW = add("parry_window", 1, 0, 16);
+    // ---- Magic stats (applied by MagicStats, Mana and Summons; cast_speed and max_mana are read by spell mods) ----
+    /** Multiplier on the magic damage this creature deals (damage types in #fundamentum:magic_resistance). */
+    public static final RegistryObject<Attribute> MAGIC_DAMAGE = add("magic_damage", 1, 0, 16);
+    /** Multiplier on the mana this creature's spells cost, through the Fundamentum mana bridge. */
+    public static final RegistryObject<Attribute> SPELL_COST = add("spell_cost", 1, 0, 16);
+    /** Multiplier on how fast this creature casts; spell mods read it through MagicStats.castTicks. */
+    public static final RegistryObject<Attribute> CAST_SPEED = add("cast_speed", 1, 0, 16);
+    /** Extra mana; mana pools read it through MagicStats.bonusMana and add it to their own max. */
+    public static final RegistryObject<Attribute> MAX_MANA = add("max_mana", 0, 0, 4096);
+    /** Multiplier on how long helpful effects last on this creature. */
+    public static final RegistryObject<Attribute> POTION_DURATION = add("potion_duration", 1, 0, 16);
+    /** Multiplier on the max health of a player's summons. */
+    public static final RegistryObject<Attribute> SUMMON_HEALTH = add("summon_health", 1, 0, 16);
+    /** Multiplier on how long a player's timed summons and sentries last. */
+    public static final RegistryObject<Attribute> MINION_DURATION = add("minion_duration", 1, 0, 16);
+
+    // ---- Survival stats (applied by SurvivalStats; thirst and temperature through meter rules that name them) ----
+    /** Divides the hunger the player uses; 2 means half. */
+    public static final RegistryObject<Attribute> HUNGER_EFFICIENCY = add("hunger_efficiency", 1, 0.1, 16);
+    /** Divides the drain of meter rules that name it, such as thirst; 2 means half. */
+    public static final RegistryObject<Attribute> THIRST_EFFICIENCY = add("thirst_efficiency", 1, 0.1, 16);
+    /** Slows how fast climate rules that name it move a meter, such as body temperature; 1 stops them. */
+    public static final RegistryObject<Attribute> TEMPERATURE_RESISTANCE = add("temperature_resistance", 0, 0, 1);
+
+    // ---- Movement stats (applied by MovementStats) ----
+    /** Another name for Forge's swim speed stat. */
+    public static final RegistryObject<Attribute> SWIM_SPEED = forge("swim_speed", net.minecraftforge.common.ForgeMod.SWIM_SPEED);
+    /** Multiplier on how fast a creature climbs up ladders, vines and scaffolding. */
+    public static final RegistryObject<Attribute> CLIMB_SPEED = add("climb_speed", 1, 0, 8);
+    /** Multiplier on the extra speed sprinting gives; 2 doubles it. */
+    public static final RegistryObject<Attribute> SPRINT_SPEED = add("sprint_speed", 1, 0, 8);
+
+    // ---- Utility stats (applied by UtilityStats) ----
+    /** Added to a player's luck, which loot tables read. */
+    public static final RegistryObject<Attribute> LUCK_LOOT = add("luck_loot", 0, -1024, 1024);
+    /** Added to the luck of a player's fishing catches. */
+    public static final RegistryObject<Attribute> FISHING_LUCK = add("fishing_luck", 0, -1024, 1024);
+    /** Fortune levels added to the tool when blocks drop more with Fortune. */
+    public static final RegistryObject<Attribute> FORTUNE_BONUS = add("fortune_bonus", 0, 0, 16);
+    /** Share of anvil and enchanting table level costs a player does not pay. */
+    public static final RegistryObject<Attribute> XP_COST_REDUCTION = add("xp_cost_reduction", 0, 0, 1);
+    /** Chance each point of wear on an item is skipped. */
+    public static final RegistryObject<Attribute> DURABILITY_SAVING = add("durability_saving", 0, 0, 1);
 
     /**
      * A stat Apothic Attributes also has. With Apothic loaded this is Apothic's own attribute, and {@code fundamentum:<ours>}
@@ -121,10 +225,17 @@ public final class StatAttributes {
         return java.util.Collections.unmodifiableMap(FOLDED_IDS);
     }
 
+    /** A stat Forge itself has; {@code fundamentum:<ours>} is another name for it. */
+    private static RegistryObject<Attribute> forge(String ours, RegistryObject<Attribute> theirs) {
+        ALIASES.put(ours, theirs.getId());
+        return theirs;
+    }
+
     private static void alias(RegisterEvent event) {
-        if (FOLDED_IDS.isEmpty() || !event.getRegistryKey().equals(ForgeRegistries.Keys.ATTRIBUTES)) return;
+        if (!event.getRegistryKey().equals(ForgeRegistries.Keys.ATTRIBUTES)) return;
         ForgeRegistry<Attribute> registry = (ForgeRegistry<Attribute>) ForgeRegistries.ATTRIBUTES;
         FOLDED_IDS.forEach((ours, theirs) -> registry.addAlias(FId.of("fundamentum", ours).vanilla(), FId.of(APOTHIC, theirs).vanilla()));
+        ALIASES.forEach((ours, theirs) -> registry.addAlias(FId.of("fundamentum", ours).vanilla(), theirs));
     }
 
     /** Registers one more Fundamentum attribute (the element and class ones); call it while mods construct. */
