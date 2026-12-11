@@ -45,6 +45,21 @@ class ComboCounterTest {
     }
 
     @Test
+    void peekMatchesThePunchWithoutCounting() {
+        ComboCounter c = new ComboCounter();
+        assertEquals(1, c.peek(0, 20, 3));
+        assertEquals(0, c.step());
+        c.punch(0, 20, 3);
+        assertEquals(2, c.peek(5, 20, 3));
+        assertEquals(1, c.peek(40, 20, 3));
+        assertEquals(1, c.step());
+        c.punch(5, 20, 3);
+        c.punch(6, 20, 3);
+        assertEquals(1, c.peek(7, 20, 3));
+        assertEquals(3, c.step());
+    }
+
+    @Test
     void lengthOneIsAlwaysAFinisher() {
         ComboCounter c = new ComboCounter();
         assertEquals(1, c.punch(0, 20, 1));

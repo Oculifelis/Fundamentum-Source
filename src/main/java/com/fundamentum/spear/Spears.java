@@ -73,7 +73,8 @@ public final class Spears {
 
     public static final DataTable<SpearThrow> THROWS = DataTables
         .register(new ResourceLocation("fundamentum", "spear_throws"), "fundamentum/spear_throws", SpearThrow::fromJson)
-        .keyField("item");
+        .keyField("item")
+        .synced();
 
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, "fundamentum");
     public static final RegistryObject<EntityType<ThrownSpear>> THROWN_SPEAR = ENTITIES.register("thrown_spear",
@@ -87,6 +88,11 @@ public final class Spears {
 
     public static boolean isSpear(ItemStack stack) {
         return !stack.isEmpty() && stack.is(SPEARS);
+    }
+
+    /** Whether the stack is a spear that can be thrown. Works on the client too (the throw table is synced). */
+    public static boolean isThrowable(ItemStack stack) {
+        return throwOf(stack) != null;
     }
 
     /** True while {@code attacker} holds a spear in use (its charge). */

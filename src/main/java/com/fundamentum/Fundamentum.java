@@ -81,6 +81,8 @@ public final class Fundamentum {
         com.fundamentum.transfer.AspectPower.init();
         loadTest("com.fundamentum.transfer.TransferSelfTest");
         loadTest("com.fundamentum.compat.discount.DiscountSelfTest");
+        // other mods raise a chunk's Thaumaturge aura base (aura/AuraBaseModifiers)
+        com.fundamentum.aura.AuraBaseModifiers.init();
         com.fundamentum.port.FMobs.init(modBus);
         com.fundamentum.mobgoal.MobGoals.init();
         loadTest("com.fundamentum.mobgoal.MobGoalSelfTest");
@@ -161,6 +163,8 @@ public final class Fundamentum {
         Whips.init(modBus);
         com.fundamentum.enchant.FEnchantments.init(modBus);
         com.fundamentum.flail.Flails.init(modBus);
+        com.fundamentum.ball.PhysicsBalls.init(modBus);
+        loadTest("com.fundamentum.ball.BallSelfTest");
         com.fundamentum.item.ItemStats.init();
         com.fundamentum.trait.Traits.init(modBus);
         loadTest("com.fundamentum.trait.TraitSelfTest");

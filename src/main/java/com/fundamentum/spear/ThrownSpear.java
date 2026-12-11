@@ -1,10 +1,13 @@
 package com.fundamentum.spear;
 
+import com.fundamentum.enchant.FEnchantments;
+import com.fundamentum.enchant.WeaponHook;
 import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
@@ -33,6 +36,8 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
     private static final EntityDataAccessor<ItemStack> ITEM = SynchedEntityData.defineId(ThrownSpear.class, EntityDataSerializers.ITEM_STACK);
     private ItemStack spear = new ItemStack(Items.TRIDENT);
     private boolean dealtDamage;
+    /** Creatures an on_spear_hit listener spared: the spear passes through them. */
+    private final SparedTargets spared = new SparedTargets();
     private double spearDamage = 8.0;
 
     public ThrownSpear(EntityType<? extends ThrownSpear> type, Level level) {
@@ -63,6 +68,11 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
     }
 
     @Override
+    protected boolean canHitEntity(Entity entity) {
+        return super.canHitEntity(entity) && !this.spared.spared(entity.getId());
+    }
+
+    @Override
     protected @Nullable EntityHitResult findHitEntity(Vec3 from, Vec3 to) {
         return this.dealtDamage ? null : super.findHitEntity(from, to);
     }
@@ -75,6 +85,15 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         float damage = (float) this.spearDamage;
         if (target instanceof LivingEntity living) {
             damage += EnchantmentHelper.getDamageBonus(this.spear, living.getMobType());
+        }
+        if (this.level() instanceof ServerLevel level && owner instanceof LivingEntity user) {
+            // on_spear_hit: listeners may change the damage (mode "thrown") or cancel the hit or cancel the hit
+            WeaponHook fired = FEnchantments.fire(new WeaponHook("on_spear_hit", level, user, this.spear, target).damage(damage).mode("thrown"));
+            if (!this.spared.settle(target.getId(), fired.cancelled)) {
+                // cancelled: no hit, and the spear flies on through this creature
+                return;
+            }
+            damage = fired.damage;
         }
         this.dealtDamage = true;
         if (target.hurt(source, damage)) {

@@ -23,8 +23,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The worldgen boot test, only in {@code gradlew runServer -Pboottest} (or -Pmektest / -Pblueprinttest, which also put
  * Mekanism or Blueprint on the dev runtime). Those mods make ChunkGenerator.featuresPerStep public, which used to stop the
- * game at mixin time. Once the server is up this runs the three worldgen field paths on the overworld (feature order
- * rebuild, multi-noise parameters, surface rule prepend), logs the access featuresPerStep ended up with, writes
+ * game at mixin time. Once the server is up this runs the worldgen field paths on the overworld (feature order
+ * rebuild, multi-noise parameters, possible biomes reset, surface rule prepend), logs the access featuresPerStep ended up with, writes
  * boottest-result.txt and stops the server. Log lines start with BOOTTEST.
  */
 @Mod.EventBusSubscriber(modid = "fundamentum")
@@ -53,6 +53,15 @@ public final class WorldgenBootTest {
                 ok = false;
                 lines.add("FAIL overworld source is not multi-noise");
             }
+            var biomeSource = generator.getBiomeSource();
+            var before = java.util.Set.copyOf(biomeSource.possibleBiomes());
+            var one = before.iterator().next();
+            ((PossibleBiomesReset) biomeSource).fundamentum$resetPossibleBiomes(() -> java.util.stream.Stream.of(one));
+            boolean narrowed = biomeSource.possibleBiomes().size() == 1;
+            ((PossibleBiomesReset) biomeSource).fundamentum$resetPossibleBiomes(before::stream);
+            boolean back = biomeSource.possibleBiomes().equals(before);
+            ok &= narrowed && back;
+            lines.add((narrowed && back ? "PASS" : "FAIL") + " possible biomes replaced and restored, " + before.size() + " biomes");
             if (generator instanceof NoiseBasedChunkGenerator noise) {
                 NoiseGeneratorSettings settings = noise.generatorSettings().value();
                 SurfaceRules.RuleSource own = WorldgenFields.surfaceRule(settings);

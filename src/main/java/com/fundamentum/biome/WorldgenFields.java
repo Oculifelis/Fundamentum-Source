@@ -3,11 +3,13 @@ package com.fundamentum.biome;
 import com.mojang.datafixers.util.Either;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
+import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
@@ -18,7 +20,7 @@ import net.minecraft.world.level.levelgen.SurfaceRules;
 import net.minecraftforge.fml.util.ObfuscationReflectionHelper;
 
 /**
- * Private worldgen fields the biome-slice mixins read or replace. They go through reflection by SRG name (Forge maps it
+ * Worldgen fields the biome-slice mixins read or replace. They go through reflection by SRG name (Forge maps it
  * to the dev name too), not {@code @Shadow} with aliases: Mixin refuses an alias once another mod's access transformer
  * makes the field public (Mekanism and Blueprint both do this to featuresPerStep), and that stopped the game from starting.
  * Reflection works whatever access the field ends up with. Each field is looked up once, on first use.
@@ -35,6 +37,10 @@ public final class WorldgenFields {
         static final Field PARAMETERS = ObfuscationReflectionHelper.findField(MultiNoiseBiomeSource.class, "f_48435_");
     }
 
+    private static final class Source {
+        static final Field POSSIBLE_BIOMES = ObfuscationReflectionHelper.findField(BiomeSource.class, "f_47891_");
+    }
+
     private static final class Noise {
         static final Field SURFACE_RULE = ObfuscationReflectionHelper.findField(NoiseGeneratorSettings.class, "f_188871_");
     }
@@ -49,6 +55,14 @@ public final class WorldgenFields {
             Chunk.FEATURES_PER_STEP.set(generator, featuresPerStep);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException("Could not set " + Chunk.FEATURES_PER_STEP, e);
+        }
+    }
+
+    public static void setPossibleBiomes(BiomeSource source, Supplier<Set<Holder<Biome>>> possibleBiomes) {
+        try {
+            Source.POSSIBLE_BIOMES.set(source, possibleBiomes);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException("Could not set " + Source.POSSIBLE_BIOMES, e);
         }
     }
 

@@ -217,7 +217,7 @@ public final class FEnchantments {
     /** Every hook name the shipped weapons fire, for self tests and docs. */
     public static List<String> hooks() {
         return new ArrayList<>(List.of("on_sweep", "on_scythe_hit", "on_flail_hit", "on_block", "on_staggered", "on_bash",
-            "on_combo", "on_thrown_hit", "on_kill"));
+            "on_combo", "on_thrown_hit", "on_spear_hit", "on_kill"));
     }
 
     private static TagKey<Item> itemTag(String path) {

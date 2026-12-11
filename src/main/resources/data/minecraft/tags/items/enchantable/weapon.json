@@ -7,5 +7,8 @@
     "#fundamentum:spears",
     "#fundamentum:flails",
     "#fundamentum:scythes"
+  ],
+  "remove": [
+    "#fundamentum:gauntlets_no_weapon"
   ]
 }

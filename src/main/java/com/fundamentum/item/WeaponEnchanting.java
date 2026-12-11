@@ -53,7 +53,8 @@ public final class WeaponEnchanting {
     /** Whether the enchantment goes on the stack by book in an anvil because of these tags. */
     public static boolean supports(Enchantment enchantment, ItemStack stack) {
         Rule rule = rules().get(enchantment);
-        return rule != null && !stack.isEmpty() && stack.is(rule.supported());
+        return rule != null && !stack.isEmpty() && stack.is(rule.supported())
+            || com.fundamentum.thrown.ThrownWeapons.takesEnchantment(stack, enchantment);
     }
 
     /** Whether the enchanting table may offer the enchantment for the stack because of these tags. */
