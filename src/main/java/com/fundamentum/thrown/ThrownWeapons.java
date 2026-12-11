@@ -5,7 +5,10 @@ import com.fundamentum.damage.DamageClasses;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
 import com.google.gson.JsonObject;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import net.minecraft.core.Holder;
@@ -68,6 +71,11 @@ public final class ThrownWeapons {
     public static final TagKey<Item> ENCHANTABLE_BOOMERANG = itemTag("enchantable/boomerang");
     /** Thrown weapons that fly through water as fast as through air. */
     public static final TagKey<Item> NO_WATER_DRAG = itemTag("thrown/no_water_drag");
+    /**
+     * Thrown weapons that take Mending, Unbreaking and Infinity even with no durability (empty by default; see
+     * {@link ThrownEnchanting}). A consumable one with Infinity keeps its stack when thrown.
+     */
+    public static final TagKey<Item> THROWN_ENCHANTABLE = itemTag("thrown_enchantable");
 
     /** The damage class of thrown hits ({@code fundamentum:thrower}, attribute {@code fundamentum:thrower_damage}). */
     public static final DamageClasses.DamageClass CLASS = DamageClasses.THROWER;
@@ -100,8 +108,28 @@ public final class ThrownWeapons {
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, "fundamentum");
     /** The generic thrown weapon ({@link ThrownWeaponItem} throws it): drawn as its item. */
     public static final DeferredHolder<EntityType<?>, EntityType<ThrownWeapon>> THROWN_WEAPON = ENTITIES.register("thrown_weapon",
-        id -> EntityType.Builder.<ThrownWeapon>of(ThrownWeapon::new, MobCategory.MISC).sized(0.5F, 0.5F)
-            .clientTrackingRange(6).updateInterval(1).noSummon().build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+        id -> typeBuilder(ThrownWeapon::new).build(ResourceKey.create(Registries.ENTITY_TYPE, id)));
+
+    private static final List<Supplier<? extends EntityType<? extends ThrownWeapon>>> DRAWN_AS_ITEM = new CopyOnWriteArrayList<>();
+
+    /**
+     * An entity type builder set up like the generic thrown weapon's (size, tracking, no summon), for a {@link ThrownWeapon}
+     * subclass with its own type: register the built type in your own {@code DeferredRegister}, so a saved throw reloads as
+     * your subclass. Pair it with {@link #drawAsItem} unless you register your own renderer.
+     */
+    public static <T extends ThrownWeapon> EntityType.Builder<T> typeBuilder(EntityType.EntityFactory<T> factory) {
+        return EntityType.Builder.<T>of(factory, MobCategory.MISC).sized(0.5F, 0.5F).clientTrackingRange(6).updateInterval(1).noSummon();
+    }
+
+    /** Draws {@code type} with the generic thrown weapon renderer (as its item). Call it while your mod loads, on both sides. */
+    public static void drawAsItem(Supplier<? extends EntityType<? extends ThrownWeapon>> type) {
+        DRAWN_AS_ITEM.add(type);
+    }
+
+    /** The types {@link #drawAsItem} was given (the client registers their renderers). */
+    public static List<Supplier<? extends EntityType<? extends ThrownWeapon>>> drawnAsItem() {
+        return List.copyOf(DRAWN_AS_ITEM);
+    }
 
     /** The example boomerang and knife; set only in -Pthrowntest runs (see ThrownExamples there), null otherwise. */
     public static @Nullable DeferredItem<Item> EXAMPLE_BOOMERANG, EXAMPLE_KNIFE;
@@ -190,7 +218,10 @@ public final class ThrownWeapons {
             entity.launch(player, thrown, stats, slotOf(player, hand));
             server.addFreshEntity(entity);
             entity.onThrown(server);
-            if (!player.hasInfiniteMaterials()) {
+            if (keepsStack(stack, stats)) {
+                // Infinity on a tagged consumable throw: the stack stays, and this throw cannot be picked up
+                entity.pickup = false;
+            } else if (!player.hasInfiniteMaterials()) {
                 if (stats.consumable()) {
                     stack.shrink(1);
                 } else {
@@ -201,6 +232,26 @@ public final class ThrownWeapons {
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** Whether {@code stack} is in {@link #THROWN_ENCHANTABLE}. */
+    public static boolean thrownEnchantable(ItemStack stack) {
+        return !stack.isEmpty() && stack.is(THROWN_ENCHANTABLE);
+    }
+
+    /**
+     * Whether {@code stack} takes {@code enchantment} because it is in {@link #THROWN_ENCHANTABLE} (Mending, Unbreaking,
+     * Infinity). {@link ThrownWeaponItem} asks it; an item with its own {@code supportsEnchantment} can ask it too.
+     */
+    public static boolean takesEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+        return thrownEnchantable(stack)
+            && enchantment.unwrapKey().map(k -> ThrownEnchanting.allows(k.identifier().toString(), true)).orElse(false);
+    }
+
+    /** Whether throwing {@code stack} leaves it as it was ({@link ThrownEnchanting#keepsStack}). */
+    public static boolean keepsStack(ItemStack stack, ThrownStats stats) {
+        return ThrownEnchanting.keepsStack(stats.consumable(), thrownEnchantable(stack),
+            com.fundamentum.enchant.FEnchantments.level(stack, net.minecraft.world.item.enchantment.Enchantments.INFINITY.identifier()));
     }
 
     /** The default throw sound: a trident's whoosh, pitched up. */

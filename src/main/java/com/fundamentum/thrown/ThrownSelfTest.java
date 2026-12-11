@@ -36,7 +36,9 @@ import org.slf4j.Logger;
  * also loads the test data in {@code src/throwntest} (stats for the example boomerang). On a glass floor high above
  * spawn, still husks throw the example boomerang and knife down lanes of still husks: it checks the data and attribute
  * stats, the tags, the thrower class, pierce, the turn home, the catch, ricochet, the knife's stop, fall and stick, a
- * breaking throw and the enchantments, then stops the server. Log lines start with THROWNTEST.
+ * breaking throw and the enchantments; then, with a subclass on its own entity type, a throw that does not come back
+ * seeking a husk off its line, bouncing past a husk its target filter leaves out, and sticking in a husk until it dies.
+ * Then it stops the server. Log lines start with THROWNTEST.
  */
 public final class ThrownSelfTest {
     private ThrownSelfTest() { }
@@ -46,9 +48,45 @@ public final class ThrownSelfTest {
     private static final String TAG = "fundamentum_throwntest";
     private static final List<String> RESULTS = new ArrayList<>();
     private static int start = -1;
+    private static int heldTicks = -1;
+    private static LivingEntity thrower5, thrower6, thrower7;
     private static LivingEntity thrower, thrower2, thrower3, thrower4, holder, near, mid, far, huskA, huskB, knifeTarget, knifeBehind, bottleTarget;
     private static ThrownWeapon first, second, knife, bottle;
     private static boolean firstTurnedEarly;
+    private static LivingEntity seekTarget, bounceFirst, friend, bounceNext, stickTarget;
+    private static Seeker seeker, bouncer, sticker;
+    private static boolean stuckInHusk;
+    private static final String FRIEND = "fundamentum_throwntest_friend";
+
+    /** The test's subclass: leaves husks tagged as friends alone and counts its fall, land and stick hooks. */
+    public static class Seeker extends ThrownWeapon {
+        int falls, lands, sticks;
+
+        public Seeker(EntityType<? extends ThrownWeapon> type, net.minecraft.world.level.Level level) {
+            super(type, level);
+        }
+
+        @Override
+        protected boolean isTarget(Entity e) {
+            return super.isTarget(e) && !e.entityTags().contains(FRIEND);
+        }
+
+        @Override
+        protected void onFall(ServerLevel level, Entity target) {
+            falls++;
+        }
+
+        @Override
+        protected void onLand(ServerLevel level, net.minecraft.world.phys.BlockHitResult result) {
+            lands++;
+        }
+
+        @Override
+        protected void onStickEntity(ServerLevel level, Entity target) {
+            sticks++;
+            super.onStickEntity(level, target);
+        }
+    }
 
     public static void init() {
         if (!Boolean.getBoolean("fundamentum.throwntest")) return;
@@ -63,7 +101,7 @@ public final class ThrownSelfTest {
             if (now < 40) return;
             start = now;
             force(level, true);
-            for (int x = -4; x < 24; x++) {
+            for (int x = -4; x < 44; x++) {
                 for (int z = -4; z < 32; z++) {
                     level.setBlock(BASE.offset(x, -1, z), Blocks.GLASS.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
@@ -86,6 +124,18 @@ public final class ThrownSelfTest {
             knifeBehind = spawn(level, 8, 22);
             thrower4 = spawn(level, 0, 28);
             bottleTarget = spawn(level, 4, 28);
+            // the subclass lanes, beside the others
+            thrower5 = spawn(level, 26, 0);
+            seekTarget = spawn(level, 34, 3);
+            thrower6 = spawn(level, 26, 16);
+            bounceFirst = spawn(level, 30, 16);
+            friend = spawn(level, 32, 18);
+            friend.addTag(FRIEND);
+            bounceNext = spawn(level, 33, 21);
+            thrower7 = spawn(level, 26, 26);
+            stickTarget = spawn(level, 30, 26);
+            stickTarget.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200);
+            stickTarget.setHealth(200);
             return;
         }
         if (now == start + 30) {
@@ -132,6 +182,17 @@ public final class ThrownSelfTest {
                 probe.getDeltaMovement() + " vs " + expect);
             probe.discard();
 
+            EntityType<?> seekerType = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(
+                Identifier.fromNamespaceAndPath("fundamentum", "example_seeker"));
+            Entity made = seekerType.create(level, EntitySpawnReason.COMMAND);
+            report("a subclass on its own type (typeBuilder) is made as itself", made instanceof Seeker, "" + made);
+            if (made != null) {
+                made.discard();
+            }
+            seeker = launchSeeker(level, thrower5, knifeStack, knifeBase.withJson(obj("{\"seek\": 6, \"seek_turn\": 0.35}")));
+            bouncer = launchSeeker(level, thrower6, knifeStack, knifeBase.withJson(obj("{\"bounces\": 1}")));
+            sticker = launchSeeker(level, thrower7, knifeStack, knifeBase.withJson(obj("{\"sticks_in_entity\": true}")));
+
             var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
             boolean all = true;
             all &= enchant(enchantments.get(ThrownWeapons.HURLING).map(Holder::value).orElse(null), ThrownWeapons.HURLING, boomerang, knifeStack, true);
@@ -142,13 +203,25 @@ public final class ThrownSelfTest {
                 held.enchant(enchantments.getOrThrow(ThrownWeapons.FARFLIGHT), 2);
                 held.enchant(enchantments.getOrThrow(ThrownWeapons.HURLING), 1);
                 holder.setItemSlot(EquipmentSlot.MAINHAND, held);
+                heldTicks = holder.tickCount;
             }
             return;
         }
         if (first != null && !first.isRemoved() && first.returning() && first.flight().travelled() < 11.5 && !firstTurnedEarly) {
             firstTurnedEarly = true;
         }
-        if (now == start + 36) {
+        if (sticker != null && !stuckInHusk && sticker.isStuck() && sticker.stuckInId() == stickTarget.getId()) {
+            stuckInHusk = true;
+        }
+        if (now == start + 60 && stickTarget.isAlive()) {
+            report("stuck in a creature: it rides along", stuckInHusk && sticker.sticks == 1 && sticker.distanceTo(stickTarget) < 2,
+                "stuck " + stuckInHusk + ", hooks " + sticker.sticks);
+            stickTarget.kill(level);
+        }
+        // the holder only picks up the enchantments' attributes on its own tick; a cold start can leave its chunk
+        // not yet entity-ticking for a few ticks
+        if (heldTicks >= 0 && now >= start + 36 && (holder.tickCount >= heldTicks + 2 || now >= start + 85)) {
+            heldTicks = -1;
             double range = holder.getAttributeValue(ThrownWeapons.RANGE);
             report("Farflight II held: boomerang_range 1.5", near(range, 1.5), "" + range);
             ItemStack held = holder.getMainHandItem();
@@ -170,7 +243,17 @@ public final class ThrownSelfTest {
             report("knife: pierce 0 stopped it there", !hurt(knifeBehind), knifeBehind.getHealth() + "");
             report("knife: it fell and stuck in the floor", !knife.isRemoved() && knife.flight().stuck() && knife.isStuck(), knife.flight().phase() + "");
             report("breaking throw: hit its husk and broke", hurt(bottleTarget) && bottle.isRemoved(), bottleTarget.getHealth() + "");
-            report("nothing dropped as an item", level.getEntitiesOfClass(ItemEntity.class, new AABB(BASE).inflate(48)).isEmpty(), "");
+            report("seek: the knife turned onto the husk off its line", hurt(seekTarget), seekTarget.getHealth() + "");
+            report("a knife with bounces: hit its husk", hurt(bounceFirst), bounceFirst.getHealth() + "");
+            report("and bounced on to the next target, past the one isTarget leaves out", hurt(bounceNext) && !hurt(friend),
+                bounceNext.getHealth() + ", friend " + friend.getHealth());
+            report("then fell (onFall) and came down on the floor (onLand)", bouncer.falls == 1 && bouncer.lands >= 1,
+                "falls " + bouncer.falls + ", lands " + bouncer.lands);
+            report("stuck in a creature: it falls when that creature dies", !sticker.isRemoved() && sticker.stuckInId() < 0,
+                "stuck in " + sticker.stuckInId() + ", " + sticker.flight().phase());
+            // the killed husk's own loot does not count, only thrown weapons dropped as items
+            report("nothing dropped as an item", level.getEntitiesOfClass(ItemEntity.class, new AABB(BASE).inflate(48),
+                e -> ThrownWeapons.is(e.getItem())).isEmpty(), "");
             long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
             LOG.info("THROWNTEST DONE {}/{} failed={}", passed, RESULTS.size(), RESULTS.size() - passed);
             level.getEntitiesOfClass(Entity.class, new AABB(BASE).inflate(48),
@@ -178,6 +261,18 @@ public final class ThrownSelfTest {
             force(level, false);
             server.halt(false);
         }
+    }
+
+    private static Seeker launchSeeker(ServerLevel level, LivingEntity by, ItemStack stack, ThrownStats stats) {
+        Seeker w = (Seeker) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(
+            Identifier.fromNamespaceAndPath("fundamentum", "example_seeker")).create(level, EntitySpawnReason.COMMAND);
+        w.launch(by, stack.copy(), stats, ThrownWeapons.NO_SLOT);
+        level.addFreshEntity(w);
+        return w;
+    }
+
+    private static JsonObject obj(String json) {
+        return com.google.gson.JsonParser.parseString(json).getAsJsonObject();
     }
 
     private static ThrownWeapon launch(ServerLevel level, LivingEntity by, ItemStack stack, ThrownStats stats) {

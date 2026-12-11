@@ -69,8 +69,9 @@ public final class ScytheSpec {
         this.damage = r.number("damage", 7.0, 0.0, 1000.0);
         this.reach = r.number("reach", 3.0, 1.0, 8.0);
         JsonObject moves = r.object("moves");
-        if (moves == null || moves.size() == 0) {
-            throw new IllegalArgumentException("a scythe needs at least one move under \"moves\"; known moves: " + new TreeSet<>(MOVES));
+        if (moves == null) {
+            // A scythe by type only: no moves of its own (its hooks or the mod's code do the rest).
+            moves = new JsonObject();
         }
         for (String m : moves.keySet()) {
             if (!MOVES.contains(m)) {

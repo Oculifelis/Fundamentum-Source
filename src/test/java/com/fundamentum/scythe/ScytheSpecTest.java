@@ -46,8 +46,6 @@ class ScytheSpecTest {
 
     @Test
     void otherMistakesAreNamed() {
-        assertTrue(error("{\"moves\":{}}").contains("needs at least one move"));
-        assertTrue(error("{}").contains("needs at least one move"));
         assertTrue(error("{\"moves\":{\"spin\":{}}}").contains("unknown move \"spin\""));
         assertTrue(error("{\"moves\":{\"whirl\":{\"radious\":3}}}").contains("\"whirl\": unknown field \"radious\""));
         assertTrue(error("{\"moves\":{\"whirl\":{\"input\":\"attack\"}}}").contains("must be use or sneak_use"));
@@ -56,6 +54,17 @@ class ScytheSpecTest {
         assertTrue(error("{\"moves\":{\"reap_pull\":{\"range\":40}}}").contains("\"reap_pull.range\" is 40.0, must be 1.0 to 16.0"));
         assertTrue(error("{\"moves\":{\"harvest_souls\":5}}").contains("must be an object"));
         assertTrue(error("{\"moves\":{\"sweet_spot\":{}},\"speed\":2}").contains("unknown field \"speed\""));
+    }
+
+    @Test
+    void aScytheMayHaveNoMoves() {
+        for (String json : new String[] {"{\"moves\":{}}", "{}", "{\"damage\":5}"}) {
+            ScytheSpec s = parse(json);
+            assertTrue(s.moves().isEmpty(), json);
+            assertNull(s.moveOn("use"));
+            assertNull(s.moveOn("sneak_use"));
+            assertNull(s.crescentWave);
+        }
     }
 
     @Test
