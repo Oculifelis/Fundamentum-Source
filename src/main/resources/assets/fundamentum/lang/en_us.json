@@ -80,6 +80,7 @@
   "message.fundamentum.sentry.blocked": "No room for the sentry here",
   "message.fundamentum.sentry.no_slots": "Not enough sentry slots",
   "message.fundamentum.sentry.entity": "This sentry is missing its creature",
+  "entity.fundamentum.physics_ball": "Ball",
   "entity.fundamentum.quest_giver": "Quest Giver",
   "entity.fundamentum.thrown_spear": "Thrown Spear",
   "attribute.name.fundamentum.fire_damage": "Fire Affinity",

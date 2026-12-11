@@ -32,7 +32,9 @@ public final class FlailSpec {
         "chain_hits", "double_ended", "armor_pierce", "wraps_target");
     /** Fields only a flail's own file sets. */
     public static final Set<String> OWN_KEYS = Set.of("item", "physics", "material", "kind", "damage", "spin_up", "max_spin",
-        "knockback", "ground_slam", "launch", "cooldown", "swing_sound", "on_hit", "handle", "parts");
+        "knockback", "ground_slam", "launch", "cooldown", "swing_sound", "on_hit", "handle", "parts", "sneak_use", "draw");
+    /** What sneak + use does with a flail ({@code "sneak_use"}). */
+    public static final Set<String> SNEAK_USES = Set.of("use", "item", "hook");
 
     public static final String DEFAULT_MATERIAL = "fundamentum:iron";
     public static final String DEFAULT_KIND = "fundamentum:single";
@@ -92,6 +94,13 @@ public final class FlailSpec {
     public final FlailParts parts;
     /** The head deals damage on contact: false only for a parts flail whose head has {@code "hitbox": false}. */
     public final boolean headHits;
+    /**
+     * Sneak + use ({@code "sneak_use"}): {@code "use"} (the default) spins or launches like plain use, {@code "item"} leaves
+     * it to the item's own use, {@code "hook"} only calls {@link FlailHooks#sneakUsed}.
+     */
+    public final String sneakUse;
+    /** Whether Fundamentum draws the plain chain and heads ({@code "draw"}, default true); false leaves the look to the mod. */
+    public final boolean draw;
 
     private FlailSpec(Reader r, String material, String kind) {
         this.item = r.string("item", "");
@@ -147,6 +156,11 @@ public final class FlailSpec {
         this.swingSound = r.string("swing_sound", "minecraft:entity.player.attack.sweep");
         this.onHit = r.strings("on_hit");
         this.handle = r.number("handle", 0.0, 0.0, 1.5);
+        this.sneakUse = r.string("sneak_use", "use");
+        if (!SNEAK_USES.contains(sneakUse)) {
+            throw new IllegalArgumentException("\"sneak_use\" must be use, item or hook, not " + sneakUse);
+        }
+        this.draw = r.bool("draw", true);
         Launch l = r.launch("launch");
         if (l != null && !physics.launches()) {
             throw new IllegalArgumentException("\"launch\" needs physics launch or hybrid, not " + physics.id());

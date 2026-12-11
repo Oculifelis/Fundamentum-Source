@@ -1,0 +1,6 @@
+{
+  "block": "minecraft:light",
+  "radius": 0.6,
+  "axis": "z",
+  "balls": ["fundamentum:test_float"]
+}

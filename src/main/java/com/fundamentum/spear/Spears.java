@@ -80,7 +80,8 @@ public final class Spears {
 
     public static final DataTable<SpearThrow> THROWS = DataTables
         .register(Identifier.fromNamespaceAndPath("fundamentum", "spear_throws"), "fundamentum/spear_throws", SpearThrow::fromJson)
-        .keyField("item");
+        .keyField("item")
+        .synced();
 
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, "fundamentum");
     public static final DeferredHolder<EntityType<?>, EntityType<ThrownSpear>> THROWN_SPEAR = ENTITIES.register("thrown_spear",
@@ -99,6 +100,11 @@ public final class Spears {
     /** The throw for a spear, or null when it has none. */
     public static @Nullable SpearThrow throwOf(ItemStack stack) {
         return isSpear(stack) ? THROWS.get(BuiltInRegistries.ITEM.getKey(stack.getItem())) : null;
+    }
+
+    /** Whether the stack is a spear that can be thrown. Works on the client too (the throw table is synced). */
+    public static boolean isThrowable(ItemStack stack) {
+        return throwOf(stack) != null;
     }
 
     /** The reach of {@code stack} in {@code entity}'s hands after {@code fundamentum:spear_reach} (used by a mixin). */

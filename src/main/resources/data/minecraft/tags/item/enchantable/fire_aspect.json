@@ -6,5 +6,8 @@
     "#fundamentum:gauntlets",
     "#fundamentum:flails",
     "#fundamentum:scythes"
+  ],
+  "remove": [
+    "#fundamentum:gauntlets_no_fire_aspect"
   ]
 }
