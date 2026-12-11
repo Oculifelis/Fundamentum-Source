@@ -101,6 +101,16 @@ public final class Fundamentum {
         if (com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.HEALTH_CAP)) HealthCap.lift();
         DataTables.init(modBus);
         StatAttributes.init(modBus);
+        com.fundamentum.attribute.DefenceStats.init();
+        com.fundamentum.attribute.ExtraStats.init();
+        com.fundamentum.attribute.OffenceStats.init();
+        loadTest("com.fundamentum.attribute.OffenceSelfTest");
+        com.fundamentum.attribute.MagicStats.init();
+        loadTest("com.fundamentum.attribute.MagicSelfTest");
+        loadTest("com.fundamentum.attribute.SurvivalStatsSelfTest");
+        loadTest("com.fundamentum.attribute.MovementSelfTest");
+        loadTest("com.fundamentum.attribute.UtilitySelfTest");
+        loadTest("com.fundamentum.attribute.DefenceSelfTest");
         Elements.init();
         com.fundamentum.damage.DataElements.init();
         DamageClasses.init();
@@ -162,6 +172,14 @@ public final class Fundamentum {
         // recipe viewer pages (JEI, EMI, REI): portal crafting and relic info
         com.fundamentum.portal.PortalViews.init();
         com.fundamentum.relic.RelicViews.init();
+        com.fundamentum.bossbag.BagPreview.init();
+        com.fundamentum.bossbag.BagViews.init();
+        com.fundamentum.loot.LootViews.init();
+        com.fundamentum.effect.EffectCureViews.init();
+        com.fundamentum.element.ElementReactionViews.init();
+        com.fundamentum.moon.MoonViews.init();
+        com.fundamentum.scythe.ScytheViews.init();
+        com.fundamentum.armorset.ArmorSetViews.init();
         PortalSelfTest.init();
         FractalSkies.init();
         PsychedelicMoon.init();

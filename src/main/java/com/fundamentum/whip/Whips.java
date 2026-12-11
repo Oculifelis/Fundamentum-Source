@@ -498,8 +498,9 @@ public final class Whips {
     public static void init(IEventBus modBus) {
         Triggers.register(stack -> definition(stack) != null, TRIGGER);
         // The cord is a simulation Better Combat data can't describe: whips keep their left click (and get no weapon attributes).
-        com.fundamentum.compat.BetterCombat.register("whip", com.fundamentum.compat.BetterCombat.tag("whips"), null,
-            com.fundamentum.compat.BetterCombat.LeftClick.OWN);
+        com.fundamentum.compat.BetterCombat.members(com.fundamentum.compat.BetterCombat.register("whip",
+            com.fundamentum.compat.BetterCombat.tag("whips"), null, com.fundamentum.compat.BetterCombat.LeftClick.OWN),
+            stack -> definition(stack) != null);
         WhipTags.init();
         // The example whip and its in-game test: WhipExamples is in src/whiptest, built only with -Pwhiptest.
         // It never ships: Fundamentum is a library and registers no items of its own.
