@@ -64,10 +64,11 @@ import org.jetbrains.annotations.Nullable;
  * scales every hit a player's minions land. Which creature an item calls is data, in
  * {@code data/<namespace>/fundamentum/summons/<name>.json}, keyed by its "item" field (default: the file id):
  * <pre>{"item": "mymod:bone_staff", "entity": "minecraft:wolf", "count": 1, "health": 20, "damage": 4, "speed": 0.3,
- *  "respawn": 100, "leash": 24, "fire_immune": false}</pre>
+ *  "respawn": 100, "leash": 24, "fire_immune": false, "duration": 0}</pre>
  * Only "entity" is required. "count" minions per item; stats set the creature's attributes where it has them; a
  * minion that dies comes back "respawn" ticks later (5 s by default); one further than "leash" blocks from its player
- * is brought back to them. Minions drop nothing, are never saved and are dismissed when the item leaves the slot, or
+ * is brought back to them. A minion with a "duration" (ticks; 0, the default, for none) goes when
+ * it runs out and comes back "respawn" ticks later; its player's minion_duration stat scales the time. Minions drop nothing, are never saved and are dismissed when the item leaves the slot, or
  * when the player dies, logs out or changes dimension (they come back with the player). Any creature works; tamable
  * ones are tamed to the player, and creatures with no attack of their own get a melee one. A player can switch all
  * of their summons off and on with the Toggle Summons key ({@link SummonToggle}).
@@ -75,11 +76,12 @@ import org.jetbrains.annotations.Nullable;
 public final class Summons {
     /** One summon item's definition. Stats left null keep the creature's own values. */
     public record Def(ResourceLocation entity, int count, @Nullable Double health, @Nullable Double damage, @Nullable Double speed, int respawn,
-                      double leash, boolean fireImmune) {
+                      double leash, boolean fireImmune, int duration) {
         static Def fromJson(JsonObject json) {
             return new Def(new ResourceLocation(json.get("entity").getAsString()), Math.max(1, integer(json, "count", 1)), number(json, "health"),
                 number(json, "damage"), number(json, "speed"), Math.max(0, integer(json, "respawn", 100)),
-                json.has("leash") ? Math.max(4.0, json.get("leash").getAsDouble()) : 24.0, json.has("fire_immune") && json.get("fire_immune").getAsBoolean());
+                json.has("leash") ? Math.max(4.0, json.get("leash").getAsDouble()) : 24.0, json.has("fire_immune") && json.get("fire_immune").getAsBoolean(),
+                Math.max(0, integer(json, "duration", 0)));
         }
 
         private static @Nullable Double number(JsonObject json, String field) {
@@ -97,6 +99,8 @@ public final class Summons {
 
     /** Persistent-data key on a minion: its player's UUID. */
     private static final String OWNER = "fundamentum:summon_owner";
+    /** Persistent-data key on a timed minion: the game time it goes. */
+    private static final String EXPIRES = "fundamentum:summon_expires";
     /** Each player's minions, by the item that called them, and when a fallen one may come back. */
     private static final Map<UUID, Party> PARTIES = new ConcurrentHashMap<>();
 
@@ -135,6 +139,11 @@ public final class Summons {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /** True once a timed minion's "duration" has run out by game time {@code now}. */
+    public static boolean expired(Entity mob, long now) {
+        return mob.getPersistentData().contains(EXPIRES) && now >= mob.getPersistentData().getLong(EXPIRES);
     }
 
     /** True when two entities fight on the same side: a player and their minions, or minions of one player. */
@@ -203,9 +212,12 @@ public final class Summons {
             List<Mob> list = entry.getValue();
             for (var m = list.iterator(); m.hasNext(); ) {
                 Mob mob = m.next();
-                if (!mob.isAlive() || mob.isRemoved() || mob.level() != player.level()) {
+                boolean expired = expired(mob, now);
+                if (expired || !mob.isAlive() || mob.isRemoved() || mob.level() != player.level()) {
                     m.remove();
-                    if (!mob.isRemoved()) {
+                    if (expired) {
+                        vanish(mob);
+                    } else if (!mob.isRemoved()) {
                         mob.discard();
                     }
                     party.nextSpawn.putIfAbsent(entry.getKey(), now + (defs.containsKey(entry.getKey()) ? defs.get(entry.getKey()).respawn() : 0));
@@ -255,6 +267,11 @@ public final class Summons {
         set(mob, Attributes.MAX_HEALTH, def.health());
         set(mob, Attributes.ATTACK_DAMAGE, def.damage());
         set(mob, Attributes.MOVEMENT_SPEED, def.speed());
+        com.fundamentum.attribute.MagicStats.scaleSummon(mob, player);
+        int duration = com.fundamentum.attribute.MagicStats.lifetime(player, def.duration());
+        if (duration > 0) {
+            mob.getPersistentData().putLong(EXPIRES, player.level().getGameTime() + duration);
+        }
         mob.setHealth(mob.getMaxHealth());
         mob.setPersistenceRequired();
         mob.setCanPickUpLoot(false);

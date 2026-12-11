@@ -112,7 +112,7 @@ public final class Moons {
     }
 
     public static final DataTable<JsonObject> MOONS = DataTables.registerJson(new ResourceLocation("fundamentum", "moons"), "fundamentum/moons")
-        .onLoad(t -> load(t.rawEntries()));
+        .synced().onLoad(t -> load(t.rawEntries()));
 
     private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
     /** Other mods' listeners run one at a time: one that throws is logged against its mod and cannot stop the tick. */

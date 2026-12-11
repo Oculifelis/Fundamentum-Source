@@ -71,6 +71,11 @@ public final class Scythes {
     /** The scythe type as Better Combat sees it: when it is loaded it plays the left click (the backswing steps aside). */
     public static final BetterCombat.WeaponType BETTER_COMBAT = BetterCombat.register("scythe", TAG,
         new ResourceLocation("fundamentum", "scythe"), BetterCombat.LeftClick.BETTER_COMBAT);
+
+    static {
+        // A scythe data file makes any item a scythe, in the tag or not.
+        BetterCombat.members(BETTER_COMBAT, stack -> spec(stack) != null);
+    }
     public static final DataTable<ScytheSpec> SCYTHES = DataTables.register(new ResourceLocation("fundamentum", "scythes"),
         "fundamentum/scythes", ScytheSpec::parse).keyField("item").synced();
     private static final UUID WHIRL_SLOW = UUID.fromString("3f6c2a1e-8d4b-4e7a-9c15-2b7d0e9f4a61");

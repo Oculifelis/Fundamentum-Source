@@ -92,6 +92,11 @@ public final class Flails {
     public static final BetterCombat.WeaponType BETTER_COMBAT = BetterCombat.register("flail", TAG,
         new ResourceLocation("fundamentum", "flail"), BetterCombat.LeftClick.BETTER_COMBAT);
 
+    static {
+        // A flail data file makes any item a flail, in the tag or not.
+        BetterCombat.members(BETTER_COMBAT, stack -> spec(stack) != null);
+    }
+
     public static final DataTable<JsonObject> FLAILS = DataTables.registerJson(new ResourceLocation("fundamentum", "flails"),
         "fundamentum/flails").keyField("item").synced();
     public static final DataTable<JsonObject> MATERIALS = DataTables.registerJson(

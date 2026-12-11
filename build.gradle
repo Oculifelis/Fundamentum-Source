@@ -131,6 +131,11 @@ minecraft {
                 property 'fundamentum.jadetest', 'true'
                 workingDirectory project.file('run-jadetest')
             }
+            // gradlew runServer -Pboottest / -Pmektest / -Pblueprinttest: worldgen field paths after boot (biome/WorldgenBootTest), alone or with
+            // Mekanism or Blueprint (both make ChunkGenerator.featuresPerStep public), stops the server when done
+            if (project.hasProperty('boottest') || project.hasProperty('mektest') || project.hasProperty('blueprinttest')) {
+                workingDirectory project.file(project.hasProperty('mektest') ? 'run-mektest' : project.hasProperty('blueprinttest') ? 'run-blueprinttest' : 'run-boottest')
+            }
             // gradlew runServer -Papothictest: our shared stats folded into Apothic Attributes' (attribute/ApothicSelfTest), stops the server when done
             if (project.hasProperty('apothictest')) {
                 property 'fundamentum.apothictest', 'true'
@@ -170,6 +175,36 @@ minecraft {
             if (project.hasProperty('dodgetest')) {
                 property 'fundamentum.dodgetest', 'true'
                 workingDirectory project.file('run-dodgetest')
+            }
+            // gradlew runServer -Pdefencetest: the defence stats on hits, blocks and effects (attribute/DefenceSelfTest), stops the server when done
+            if (project.hasProperty('defencetest')) {
+                property 'fundamentum.defencetest', 'true'
+                workingDirectory project.file('run-defencetest')
+            }
+            // gradlew runServer -Putilitytest: the utility stats on luck, fortune, anvil and enchanting costs and wear (attribute/UtilitySelfTest), stops the server when done
+            if (project.hasProperty('utilitytest')) {
+                property 'fundamentum.utilitytest', 'true'
+                workingDirectory project.file('run-utilitytest')
+            }
+            // gradlew runServer -Pmovementtest: the movement stats on climbing and sprinting (attribute/MovementSelfTest), stops the server when done
+            if (project.hasProperty('movementtest')) {
+                property 'fundamentum.movementtest', 'true'
+                workingDirectory project.file('run-movementtest')
+            }
+            // gradlew runServer -Psurvivalstatstest: the survival stats on hunger and meter rules (attribute/SurvivalStatsSelfTest), stops the server when done
+            if (project.hasProperty('survivalstatstest')) {
+                property 'fundamentum.survivalstatstest', 'true'
+                workingDirectory project.file('run-survivalstatstest')
+            }
+            // gradlew runServer -Pmagictest: the magic stats on magic hits, mana, effects and summons (attribute/MagicSelfTest), stops the server when done
+            if (project.hasProperty('magictest')) {
+                property 'fundamentum.magictest', 'true'
+                workingDirectory project.file('run-magictest')
+            }
+            // gradlew runServer -Poffencetest: the offence stats on hits, knockback and parries (attribute/OffenceSelfTest), stops the server when done
+            if (project.hasProperty('offencetest')) {
+                property 'fundamentum.offencetest', 'true'
+                workingDirectory project.file('run-offencetest')
             }
             // gradlew runServer -Pcovtest: public API no other suite checks (covtest/CovSelfTest), stops the server when done
             if (project.hasProperty('covtest')) {
@@ -464,6 +499,20 @@ if (project.hasProperty('stattest')) {
     sourceSets.main.resources.srcDir 'src/stattest/resources'
 }
 
+// The worldgen boot test, only in -Pboottest, -Pmektest or -Pblueprinttest runs; Mekanism and Blueprint come from a local
+// folder (-Pmekdir, -Pblueprintdir) and only ever reach the dev runtime, never a built jar
+if (project.hasProperty('boottest') || project.hasProperty('mektest') || project.hasProperty('blueprinttest')) {
+    sourceSets.main.java.srcDir 'src/boottest/java'
+}
+if (project.hasProperty('mektest')) {
+    repositories { flatDir { dirs project.findProperty('mekdir') ?: 'H:/PrismLauncher/instances/TTSTTS/minecraft/mods' } }
+    dependencies { runtimeOnly fg.deobf('blank:Mekanism-1.20.1:10.4.16.80') }
+}
+if (project.hasProperty('blueprinttest')) {
+    repositories { flatDir { dirs project.findProperty('blueprintdir') ?: "H:/PrismLauncher/instances/Soulrend - Dark Fantasy RPG Soulslike/minecraft/mods" } }
+    dependencies { runtimeOnly fg.deobf('blank:blueprint-1.20.1:7.1.5') }
+}
+
 // The Apothic Attributes test, only in -Papothictest runs: Apothic and Placebo from a local folder (-Papothicdir, default the GTO instance)
 if (project.hasProperty('apothictest')) {
     sourceSets.main.java.srcDir 'src/apothictest/java'
@@ -525,6 +574,30 @@ if (project.hasProperty('survivaltest')) {
 if (project.hasProperty('dodgetest')) {
     sourceSets.main.java.srcDir 'src/dodgetest/java'
     sourceSets.main.resources.srcDir 'src/dodgetest/resources'
+}
+// The defence stats test's code, only in -Pdefencetest runs
+if (project.hasProperty('defencetest')) {
+    sourceSets.main.java.srcDir 'src/defencetest/java'
+}
+// The utility test's code, only in -Putilitytest runs
+if (project.hasProperty('utilitytest')) {
+    sourceSets.main.java.srcDir 'src/utilitytest/java'
+}
+// The movement test's code, only in -Pmovementtest runs
+if (project.hasProperty('movementtest')) {
+    sourceSets.main.java.srcDir 'src/movementtest/java'
+}
+// The survivalstats test's code, only in -Psurvivalstatstest runs
+if (project.hasProperty('survivalstatstest')) {
+    sourceSets.main.java.srcDir 'src/survivalstatstest/java'
+}
+// The magic test's code, only in -Pmagictest runs
+if (project.hasProperty('magictest')) {
+    sourceSets.main.java.srcDir 'src/magictest/java'
+}
+// The offence test's code, only in -Poffencetest runs
+if (project.hasProperty('offencetest')) {
+    sourceSets.main.java.srcDir 'src/offencetest/java'
 }
 // The coverage test's code and data, only in -Pcovtest runs
 if (project.hasProperty('covtest')) {

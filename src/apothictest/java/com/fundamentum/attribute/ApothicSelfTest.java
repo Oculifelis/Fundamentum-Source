@@ -68,11 +68,30 @@ public final class ApothicSelfTest {
     private static void run(MinecraftServer server) {
         check(ModList.get().isLoaded(StatAttributes.APOTHIC), "Apothic Attributes is loaded");
         Map<String, String> folded = StatAttributes.foldedIds();
-        check(folded.size() == 4 && !folded.containsKey("ranged_damage"), "4 stats folded into Apothic's: " + folded);
+        check(folded.size() == 20 && !folded.containsKey("ranged_damage"), "20 stats folded into Apothic's: " + folded);
         ServerPlayer p = FVanilla.fakePlayer(server.overworld(), "apothictest");
 
-        Map<String, RegistryObject<Attribute>> holders = Map.of("crit_chance", StatAttributes.CRIT_CHANCE, "crit_damage", StatAttributes.CRIT_DAMAGE,
-            "armor_pierce", StatAttributes.ARMOR_PIERCE, "projectile_speed", StatAttributes.PROJECTILE_SPEED);
+        Map<String, RegistryObject<Attribute>> holders = new java.util.HashMap<>();
+        holders.put("crit_chance", StatAttributes.CRIT_CHANCE);
+        holders.put("crit_damage", StatAttributes.CRIT_DAMAGE);
+        holders.put("armor_pierce", StatAttributes.ARMOR_PIERCE);
+        holders.put("projectile_speed", StatAttributes.PROJECTILE_SPEED);
+        holders.put("prot_pierce", StatAttributes.PROT_PIERCE);
+        holders.put("prot_shred", StatAttributes.PROT_SHRED);
+        holders.put("dodge_chance", StatAttributes.DODGE_CHANCE);
+        holders.put("life_steal", StatAttributes.LIFE_STEAL);
+        holders.put("overheal", StatAttributes.OVERHEAL);
+        holders.put("ghost_health", StatAttributes.GHOST_HEALTH);
+        holders.put("healing_received", StatAttributes.HEALING_RECEIVED);
+        holders.put("current_hp_damage", StatAttributes.CURRENT_HP_DAMAGE);
+        holders.put("flat_armor_pierce", StatAttributes.FLAT_ARMOR_PIERCE);
+        holders.put("draw_speed", StatAttributes.DRAW_SPEED);
+        holders.put("cold_damage", StatAttributes.COLD_DAMAGE);
+        holders.put("flat_fire_damage", StatAttributes.FLAT_FIRE_DAMAGE);
+        holders.put("experience_gained", StatAttributes.EXPERIENCE_GAINED);
+        holders.put("mining_speed", StatAttributes.MINING_SPEED);
+        holders.put("elytra_flight", StatAttributes.ELYTRA_FLIGHT);
+        holders.put("creative_flight", StatAttributes.CREATIVE_FLIGHT);
         for (Map.Entry<String, String> e : folded.entrySet()) {
             RegistryObject<Attribute> h = holders.get(e.getKey());
             check(h != null && h.isPresent() && StatAttributes.apothicOwns(h), e.getKey() + " is Apothic's own");
