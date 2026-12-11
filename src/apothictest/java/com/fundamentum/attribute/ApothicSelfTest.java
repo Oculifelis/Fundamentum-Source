@@ -68,11 +68,29 @@ public final class ApothicSelfTest {
     private static void run(MinecraftServer server) {
         check(ModList.get().isLoaded(StatAttributes.APOTHIC), "Apothic Attributes is loaded");
         Map<String, String> folded = StatAttributes.foldedIds();
-        check(folded.size() == 5, "5 stats folded into Apothic's: " + folded);
+        check(folded.size() == 19, "19 stats folded into Apothic's: " + folded);
         ServerPlayer p = FVanilla.fakePlayer(server.overworld(), "apothictest");
 
-        Map<String, Holder<Attribute>> holders = Map.of("crit_chance", StatAttributes.CRIT_CHANCE, "crit_damage", StatAttributes.CRIT_DAMAGE,
-            "ranged_damage", StatAttributes.RANGED_DAMAGE, "armor_pierce", StatAttributes.ARMOR_PIERCE, "projectile_speed", StatAttributes.PROJECTILE_SPEED);
+        Map<String, Holder<Attribute>> holders = new java.util.HashMap<>();
+        holders.put("crit_chance", StatAttributes.CRIT_CHANCE);
+        holders.put("crit_damage", StatAttributes.CRIT_DAMAGE);
+        holders.put("ranged_damage", StatAttributes.RANGED_DAMAGE);
+        holders.put("armor_pierce", StatAttributes.ARMOR_PIERCE);
+        holders.put("projectile_speed", StatAttributes.PROJECTILE_SPEED);
+        holders.put("prot_pierce", StatAttributes.PROT_PIERCE);
+        holders.put("prot_shred", StatAttributes.PROT_SHRED);
+        holders.put("dodge_chance", StatAttributes.DODGE_CHANCE);
+        holders.put("life_steal", StatAttributes.LIFE_STEAL);
+        holders.put("overheal", StatAttributes.OVERHEAL);
+        holders.put("ghost_health", StatAttributes.GHOST_HEALTH);
+        holders.put("healing_received", StatAttributes.HEALING_RECEIVED);
+        holders.put("current_hp_damage", StatAttributes.CURRENT_HP_DAMAGE);
+        holders.put("flat_armor_pierce", StatAttributes.FLAT_ARMOR_PIERCE);
+        holders.put("draw_speed", StatAttributes.DRAW_SPEED);
+        holders.put("cold_damage", StatAttributes.COLD_DAMAGE);
+        holders.put("flat_fire_damage", StatAttributes.FLAT_FIRE_DAMAGE);
+        holders.put("experience_gained", StatAttributes.EXPERIENCE_GAINED);
+        holders.put("elytra_flight", StatAttributes.ELYTRA_FLIGHT);
         for (Map.Entry<String, String> e : folded.entrySet()) {
             Holder<Attribute> h = holders.get(e.getKey());
             check(h != null && h.isBound() && StatAttributes.apothicOwns(h), e.getKey() + " is Apothic's own");
@@ -90,6 +108,9 @@ public final class ApothicSelfTest {
             check(Math.abs(FVanilla.attributeValue(p, StatAttributes.CRIT_CHANCE) - 0.4) < 1.0E-9, "a value set through our id shows on Apothic's");
         }
 
+        AttributeInstance flight = FVanilla.attribute(p, FId.of("fundamentum", "creative_flight"));
+        check(flight != null && flight.getAttribute().value() == StatAttributes.CREATIVE_FLIGHT.value() && !StatAttributes.apothicOwns(StatAttributes.CREATIVE_FLIGHT),
+            "fundamentum:creative_flight is NeoForge's creative flight, not folded");
         check(!StatAttributes.apothicOwns(StatAttributes.FIRE_RATE), "fire_rate stays ours");
         AttributeInstance fireRate = FVanilla.attribute(p, FId.of("fundamentum", "fire_rate"));
         check(fireRate != null && fireRate.getAttribute().value() == StatAttributes.FIRE_RATE.value(), "fundamentum:fire_rate is registered");

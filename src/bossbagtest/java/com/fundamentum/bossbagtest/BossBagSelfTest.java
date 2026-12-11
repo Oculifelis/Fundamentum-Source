@@ -117,6 +117,18 @@ public final class BossBagSelfTest {
         check(BossBags.def(EntityType.SKELETON) != null && BossBags.def(EntityType.STRAY) != null, "tag entry matches skeletons and strays");
         check(BossBags.def(EntityType.PIG) == null, "pig has no entry");
 
+        // the recipe viewer page for the zombie's bag: its table's diamond and its always item, both certain
+        var preview = com.fundamentum.bossbag.BagPreview.build(server);
+        var zpage = preview.pages().stream().filter(pg -> pg.boss().equals("minecraft:zombie")).findFirst().orElse(null);
+        check(zpage != null, "bag preview has a zombie page");
+        if (zpage != null) {
+            var dia = zpage.drops().stream().filter(d -> d.id().equals("minecraft:diamond")).findFirst().orElse(null);
+            var gold = zpage.drops().stream().filter(d -> d.id().equals("minecraft:gold_ingot")).findFirst().orElse(null);
+            check(dia != null && dia.chance() > 0.99F && !dia.conditional(), "preview lists the diamond at 100%: " + dia);
+            check(gold != null && gold.chance() > 0.99F, "preview lists the always gold ingot at 100%: " + gold);
+        }
+        check(preview.pages().stream().anyMatch(pg -> pg.boss().equals("minecraft:skeleton")), "preview has a page for each tag-matched boss");
+
         ServerPlayer p = fake(level, "bag_one");
         ServerPlayer q = fake(level, "bag_two");
         p.setPos(at.getX() + 1.5, at.getY(), at.getZ() + 0.5);

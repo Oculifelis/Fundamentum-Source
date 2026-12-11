@@ -266,6 +266,36 @@ neoForge {
                 systemProperty 'fundamentum.dodgetest', 'true'
                 gameDirectory = project.file('run-dodgetest')
             }
+            // gradlew runServer -Pdefencetest: the defence stats on hits, blocks and effects (attribute/DefenceSelfTest), stops the server when done
+            if (project.hasProperty('defencetest')) {
+                systemProperty 'fundamentum.defencetest', 'true'
+                gameDirectory = project.file('run-defencetest')
+            }
+            // gradlew runServer -Putilitytest: the utility stats on luck, fortune, anvil and enchanting costs and wear (attribute/UtilitySelfTest), stops the server when done
+            if (project.hasProperty('utilitytest')) {
+                systemProperty 'fundamentum.utilitytest', 'true'
+                gameDirectory = project.file('run-utilitytest')
+            }
+            // gradlew runServer -Pmovementtest: the movement stats on climbing and sprinting (attribute/MovementSelfTest), stops the server when done
+            if (project.hasProperty('movementtest')) {
+                systemProperty 'fundamentum.movementtest', 'true'
+                gameDirectory = project.file('run-movementtest')
+            }
+            // gradlew runServer -Psurvivalstatstest: the survival stats on hunger and meter rules (attribute/SurvivalStatsSelfTest), stops the server when done
+            if (project.hasProperty('survivalstatstest')) {
+                systemProperty 'fundamentum.survivalstatstest', 'true'
+                gameDirectory = project.file('run-survivalstatstest')
+            }
+            // gradlew runServer -Pmagictest: the magic stats on magic hits, mana, effects and summons (attribute/MagicSelfTest), stops the server when done
+            if (project.hasProperty('magictest')) {
+                systemProperty 'fundamentum.magictest', 'true'
+                gameDirectory = project.file('run-magictest')
+            }
+            // gradlew runServer -Poffencetest: the offence stats on hits, knockback and parries (attribute/OffenceSelfTest), stops the server when done
+            if (project.hasProperty('offencetest')) {
+                systemProperty 'fundamentum.offencetest', 'true'
+                gameDirectory = project.file('run-offencetest')
+            }
             // gradlew runServer -Pcovtest: public API no other suite checks (covtest/CovSelfTest), stops the server when done
             if (project.hasProperty('covtest')) {
                 systemProperty 'fundamentum.covtest', 'true'
@@ -566,6 +596,30 @@ if (project.hasProperty('survivaltest')) {
 if (project.hasProperty('dodgetest')) {
     sourceSets.main.java.srcDir 'src/dodgetest/java'
     sourceSets.main.resources.srcDir 'src/dodgetest/resources'
+}
+// The defence stats test's code, only in -Pdefencetest runs
+if (project.hasProperty('defencetest')) {
+    sourceSets.main.java.srcDir 'src/defencetest/java'
+}
+// The utility test's code, only in -Putilitytest runs
+if (project.hasProperty('utilitytest')) {
+    sourceSets.main.java.srcDir 'src/utilitytest/java'
+}
+// The movement test's code, only in -Pmovementtest runs
+if (project.hasProperty('movementtest')) {
+    sourceSets.main.java.srcDir 'src/movementtest/java'
+}
+// The survivalstats test's code, only in -Psurvivalstatstest runs
+if (project.hasProperty('survivalstatstest')) {
+    sourceSets.main.java.srcDir 'src/survivalstatstest/java'
+}
+// The magic test's code, only in -Pmagictest runs
+if (project.hasProperty('magictest')) {
+    sourceSets.main.java.srcDir 'src/magictest/java'
+}
+// The offence test's code, only in -Poffencetest runs
+if (project.hasProperty('offencetest')) {
+    sourceSets.main.java.srcDir 'src/offencetest/java'
 }
 // The coverage test's code and data, only in -Pcovtest runs
 if (project.hasProperty('covtest')) {

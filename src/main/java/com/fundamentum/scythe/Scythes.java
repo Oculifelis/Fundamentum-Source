@@ -73,6 +73,11 @@ public final class Scythes {
     /** The scythe type as Better Combat sees it: when it is loaded it plays the left click (the backswing steps aside). */
     public static final BetterCombat.WeaponType BETTER_COMBAT = BetterCombat.register("scythe", TAG,
         Identifier.fromNamespaceAndPath("fundamentum", "scythe"), BetterCombat.LeftClick.BETTER_COMBAT);
+
+    static {
+        // A scythe data file makes any item a scythe, in the tag or not.
+        BetterCombat.members(BETTER_COMBAT, stack -> spec(stack) != null);
+    }
     public static final DataTable<ScytheSpec> SCYTHES = DataTables.register(Identifier.fromNamespaceAndPath("fundamentum", "scythes"),
         "fundamentum/scythes", ScytheSpec::parse).keyField("item").synced();
     private static final Identifier WHIRL_SLOW = Identifier.fromNamespaceAndPath("fundamentum", "scythe_whirl");
