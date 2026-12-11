@@ -1,7 +1,10 @@
 package com.fundamentum.compat;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -39,6 +42,7 @@ public final class BetterCombat {
     public record WeaponType(String name, TagKey<Item> items, @Nullable Identifier preset, LeftClick leftClick) {}
 
     private static final List<WeaponType> TYPES = new CopyOnWriteArrayList<>();
+    private static final Map<String, Predicate<ItemStack>> MEMBERS = new ConcurrentHashMap<>();
     private static @Nullable Boolean loaded;
 
     /** Registers a weapon type (call while the mod is constructed). Returns it for convenience. */
@@ -50,6 +54,15 @@ public final class BetterCombat {
         TYPES.removeIf(t -> t.name.equals(name));
         TYPES.add(type);
         return type;
+    }
+
+    /**
+     * Counts every item {@code test} accepts as {@code type} too, tag or no tag. A type whose own data files (or code
+     * registry) can name any item registers its lookup here, so {@link #typeOf} and {@link #drivesLeftClick(ItemStack)}
+     * see those items the same as tagged ones. A later call for the same type replaces the earlier one.
+     */
+    public static void members(WeaponType type, Predicate<ItemStack> test) {
+        MEMBERS.put(type.name(), test);
     }
 
     /** Shorthand for an item tag in the fundamentum namespace. */
@@ -70,17 +83,22 @@ public final class BetterCombat {
         return loaded;
     }
 
-    /** The registered type {@code stack} belongs to, or null. */
+    /** The registered type {@code stack} belongs to (through its tag or its {@link #members} lookup), or null. */
     public static @Nullable WeaponType typeOf(ItemStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
         for (WeaponType t : TYPES) {
-            if (stack.is(t.items)) {
+            if (stack.is(t.items) || member(t, stack)) {
                 return t;
             }
         }
         return null;
+    }
+
+    private static boolean member(WeaponType type, ItemStack stack) {
+        Predicate<ItemStack> test = MEMBERS.get(type.name());
+        return test != null && test.test(stack);
     }
 
     /**

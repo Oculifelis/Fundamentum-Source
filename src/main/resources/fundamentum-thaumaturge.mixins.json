@@ -5,5 +5,5 @@
   "plugin": "com.fundamentum.compat.discount.mixin.ThaumaturgeMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["WandCostMixin"],
-  "injectors": {"defaultRequire": 1}
+  "injectors": {"defaultRequire": 0}
 }

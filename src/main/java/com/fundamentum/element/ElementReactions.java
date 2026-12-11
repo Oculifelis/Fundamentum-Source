@@ -155,7 +155,7 @@ public final class ElementReactions {
     }
 
     public static final DataTable<Reaction> TABLE = DataTables.register(Identifier.fromNamespaceAndPath("fundamentum", "element_reaction"),
-        "fundamentum/element_reaction", Reaction.CODEC).onLoad(ElementReactions::sort);
+        "fundamentum/element_reaction", Reaction.CODEC).synced().onLoad(ElementReactions::sort);
 
     private record Entry(Identifier id, Reaction reaction) {}
 
