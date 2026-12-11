@@ -59,7 +59,7 @@ public final class CovSelfTest {
     private static final ResourceLocation NAMED = ResourceLocation.parse("covtest:named");
     private static final String TIMED = "covtest:timed";
     private static final String DUSK = "covtest:dusk";
-    private static final int END = 280;
+    private static final int END = 350;
 
     private static boolean failed;
     private static int ticks;
@@ -193,6 +193,15 @@ public final class CovSelfTest {
             case 250 -> CovMore.jukebox(server, level, AT);
             case 252 -> CovMore.biomes(server);
             case 254 -> CovMore.mount(level, p, AT);
+            case 284 -> CovGauntlets.defs();
+            case 285 -> { face(0.0F, 0.0F); CovGauntlets.start(p, spawnHusk(1.2), spawnHusk(1.2)); }
+            case 286 -> CovGauntlets.vetoed(p);
+            case 298 -> CovGauntlets.punch1(p);
+            case 310 -> CovGauntlets.finisher(p);
+            case 312 -> CovGauntlets.moved();
+            case 324 -> CovGauntlets.punch3(p);
+            case 336 -> CovGauntlets.charged(p);
+            case 340 -> CovGauntlets.end(p);
             default -> { }
         }
     }

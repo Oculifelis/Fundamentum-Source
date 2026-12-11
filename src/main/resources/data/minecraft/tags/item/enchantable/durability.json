@@ -7,6 +7,10 @@
     "#fundamentum:spears",
     "#fundamentum:gauntlets",
     "#fundamentum:flails",
-    "#fundamentum:scythes"
+    "#fundamentum:scythes",
+    "#fundamentum:thrown_enchantable"
+  ],
+  "remove": [
+    "#fundamentum:gauntlets_no_durability"
   ]
 }

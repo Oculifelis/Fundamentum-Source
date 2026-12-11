@@ -49,8 +49,10 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
@@ -95,13 +97,27 @@ public final class Scythes {
 
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
     private static final List<Wave> WAVES = new ArrayList<>();
-    /** Set around our own hurt calls, so the sweet spot (a left-click thing) leaves them alone. */
-    private static final ThreadLocal<Boolean> OURS = new ThreadLocal<>();
+    /** One of our own hits under way: the move and the scythe dealing it. */
+    private record Ours(String move, ItemStack stack, ScytheSpec spec) {}
+    /** Set around our own hurt calls, so the sweet spot (a left-click thing) leaves them alone and landed hooks see the move. */
+    private static final ThreadLocal<Ours> OURS = new ThreadLocal<>();
+    private static final Map<ResourceLocation, ScytheHooks> HOOKS = new ConcurrentHashMap<>();
+    /** Each hit by a player before armour, for {@link ScytheHooks#landed}'s {@code beforeArmour}. */
+    private static final BeforeArmour BEFORE_ARMOUR = new BeforeArmour();
 
     private Scythes() {}
 
     public static @Nullable ScytheSpec spec(ItemStack stack) {
         return stack.isEmpty() ? null : SCYTHES.get(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+    }
+
+    /** Code {@code item}'s scythe runs (see {@link ScytheHooks}). One per item; a second call replaces the first. */
+    public static void hooks(ResourceLocation item, ScytheHooks hooks) {
+        HOOKS.put(item, hooks);
+    }
+
+    private static @Nullable ScytheHooks hooksOf(ItemStack stack) {
+        return stack.isEmpty() || HOOKS.isEmpty() ? null : HOOKS.get(BuiltInRegistries.ITEM.getKey(stack.getItem()));
     }
 
     /** Souls the player holds now (harvest souls). */
@@ -147,6 +163,10 @@ public final class Scythes {
             case "crescent_wave" -> wave(player, stack, spec, s);
             default -> {}
         }
+        ScytheHooks h = hooksOf(stack);
+        if (h != null) {
+            h.moveUsed(player, stack, spec, move);
+        }
     }
 
     private static boolean ready(ServerPlayer player, State s, String move) {
@@ -182,7 +202,7 @@ public final class Scythes {
             WhipVec v = ScytheMath.pull(vec(player.position()), vec(t.position()), r.pull(), r.range()).scale(resist);
             // The cut first: its knockback would push the target back out and undo the pull.
             if (r.damage() > 0) {
-                hit(player, stack, spec, t, r.damage());
+                hit(player, stack, spec, t, r.damage(), "reap_pull");
             }
             t.setDeltaMovement(v.x(), v.y(), v.z());
             t.hurtMarked = true;
@@ -197,7 +217,10 @@ public final class Scythes {
     private static void wave(ServerPlayer player, ItemStack stack, ScytheSpec spec, State s) {
         WhipVec look = vec(player.getLookAngle());
         WhipVec start = vec(player.getEyePosition().add(0, -0.4, 0)).addScaled(look, 0.8);
-        WAVES.add(new Wave(player, stack.copy(), spec, start, look, new HashSet<>(), new int[1]));
+        ScytheHooks h = hooksOf(stack);
+        if (h == null || !h.crescentWave(player, stack, spec, new Vec3(start.x(), start.y(), start.z()), new Vec3(look.x(), look.y(), look.z()))) {
+            WAVES.add(new Wave(player, stack.copy(), spec, start, look, new HashSet<>(), new int[1]));
+        }
         player.swing(InteractionHand.MAIN_HAND, true);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F,
             1.3F);
@@ -223,9 +246,15 @@ public final class Scythes {
                 it.remove();
                 continue;
             }
-            ParticleOptions p = cw.particle().isEmpty() ? null : Flails.particle(cw.particle());
-            level.sendParticles(p == null ? ParticleTypes.SWEEP_ATTACK : p, c.x, c.y, c.z, 2, cw.width() * 0.3, 0.1,
-                cw.width() * 0.3, 0.0);
+            if (!"none".equals(cw.particle())) {
+                ParticleOptions p = cw.particle().isEmpty() ? null : Flails.particle(cw.particle());
+                level.sendParticles(p == null ? ParticleTypes.SWEEP_ATTACK : p, c.x, c.y, c.z, 2, cw.width() * 0.3, 0.1,
+                    cw.width() * 0.3, 0.0);
+            }
+            ScytheHooks h = hooksOf(w.stack());
+            if (h != null) {
+                h.waveTick(player, w.stack(), w.spec(), c, tick);
+            }
             double half = cw.width() * 0.5;
             boolean stop = false;
             for (Entity e : level.getEntities(player, new AABB(c, c).inflate(half, 1.0, half))) {
@@ -234,9 +263,7 @@ public final class Scythes {
                     || !w.hit().add(t.getId())) {
                     continue;
                 }
-                move = "crescent_wave";
-                hit(player, w.stack(), w.spec(), t, cw.damage());
-                move = "";
+                hit(player, w.stack(), w.spec(), t, cw.damage(), "crescent_wave");
                 if (w.hit().size() >= cw.pierce()) {
                     stop = true;
                     break;
@@ -281,7 +308,7 @@ public final class Scythes {
             double radius = w.radius() * sweep(player, stack, "whirl", w.radius());
             for (LivingEntity t : around(player, radius)) {
                 if (seen(player, t)) {
-                    hit(player, stack, spec, t, mult);
+                    hit(player, stack, spec, t, mult, "whirl");
                 }
             }
             double a = s.whirlTicks * 0.9;
@@ -320,20 +347,21 @@ public final class Scythes {
         return wall.getType() == HitResult.Type.MISS;
     }
 
-    /** One of the scythe's own hits, for {@code mult} times its damage (souls on top). */
-    /** The move whose hit is being dealt, passed to on_scythe_hit listeners as the hook's mode (only the crescent wave sets one). */
-    private static String move = "";
-
-    private static void hit(ServerPlayer player, ItemStack stack, ScytheSpec spec, LivingEntity t, double mult) {
+    /**
+     * One of the scythe's own hits by {@code move}, for {@code mult} times its damage (souls on top). on_scythe_hit
+     * listeners get the move as the hook's mode only for the crescent wave (the others leave it empty, as before).
+     */
+    private static void hit(ServerPlayer player, ItemStack stack, ScytheSpec spec, LivingEntity t, double mult, String move) {
         ServerLevel level = player.serverLevel();
         double amount = spec.damage * mult;
         if (spec.harvestSouls != null) {
             amount *= ScytheMath.souls(spec.harvestSouls, souls(player));
         }
-        amount = FEnchantments.fire(new WeaponHook("on_scythe_hit", level, player, stack, t).damage((float) amount).charge(mult).mode(move)).damage;
+        amount = FEnchantments.fire(new WeaponHook("on_scythe_hit", level, player, stack, t).damage((float) amount).charge(mult)
+            .mode("crescent_wave".equals(move) ? move : "")).damage;
         DamageSource source = player.damageSources().playerAttack(player);
         float dealt = EnchantmentHelper.modifyDamage(level, stack, t, source, (float) amount);
-        OURS.set(Boolean.TRUE);
+        OURS.set(new Ours(move, stack, spec));
         boolean hurt;
         try {
             hurt = dealt > 0 && t.hurt(source, dealt);
@@ -381,6 +409,31 @@ public final class Scythes {
         }
     }
 
+    /** Every hit by a player as it reaches its target, last of its own changes and before armour (scythe hooks only). */
+    private static void captureBeforeArmour(LivingIncomingDamageEvent event) {
+        if (!HOOKS.isEmpty() && event.getSource().getEntity() instanceof ServerPlayer) {
+            BEFORE_ARMOUR.capture(event.getEntity(), event.getAmount());
+        }
+    }
+
+    /** A scythe hit landed: its hooks' {@link ScytheHooks#landed}, with the move ({@code attack} for a plain left click). */
+    private static void landed(LivingDamageEvent.Post event) {
+        if (HOOKS.isEmpty() || !(event.getSource().getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        Ours ours = OURS.get();
+        ItemStack stack = ours != null ? ours.stack() : player.getMainHandItem();
+        ScytheSpec spec = ours != null ? ours.spec() : spec(stack);
+        if (spec == null || ours == null && event.getSource().getDirectEntity() != player) {
+            return;
+        }
+        ScytheHooks h = hooksOf(stack);
+        if (h != null) {
+            h.landed(player, stack, spec, event.getEntity(), ours != null ? ours.move() : "attack", event.getNewDamage(),
+                BEFORE_ARMOUR.take(event.getEntity(), event.getNewDamage()));
+        }
+    }
+
     /** When no combat mod plays the left click: a second left click soon after the first is the backswing, a sweep across the arc. */
     private static void attack(AttackEntityEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !MeleeDriver.fallback(player.getMainHandItem())) {
@@ -403,6 +456,10 @@ public final class Scythes {
         s.lastAttack = Long.MIN_VALUE / 2;
         event.setCanceled(true);
         backswing(player, stack, spec);
+        ScytheHooks h = hooksOf(stack);
+        if (h != null) {
+            h.moveUsed(player, stack, spec, "backswing");
+        }
     }
 
     /** The backswing: everything in its arc within reach takes {@code backswing.damage} times the scythe's damage. */
@@ -413,7 +470,7 @@ public final class Scythes {
         for (LivingEntity t : around(player, reach + 1)) {
             if (ScytheMath.inArc(eye, look, vec(t.getBoundingBox().getCenter()), reach + t.getBbWidth() * 0.5, spec.backswing.arc())
                 && seen(player, t)) {
-                hit(player, stack, spec, t, spec.backswing.damage());
+                hit(player, stack, spec, t, spec.backswing.damage(), "backswing");
                 n++;
             }
         }
@@ -456,7 +513,9 @@ public final class Scythes {
         });
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> tickWaves());
         NeoForge.EVENT_BUS.addListener(Scythes::incoming);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, LivingIncomingDamageEvent.class, Scythes::captureBeforeArmour);
         NeoForge.EVENT_BUS.addListener(Scythes::attack);
+        NeoForge.EVENT_BUS.addListener(Scythes::landed);
         NeoForge.EVENT_BUS.addListener(Scythes::death);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) {

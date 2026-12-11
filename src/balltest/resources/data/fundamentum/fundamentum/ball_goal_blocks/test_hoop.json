@@ -1,0 +1,8 @@
+{
+  "block": "minecraft:structure_void",
+  "radius": 0.5,
+  "rim": 0.3,
+  "axis": "x",
+  "direction": "against",
+  "balls": ["fundamentum:test_float"]
+}
