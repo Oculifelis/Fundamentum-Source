@@ -23,6 +23,12 @@ public final class ComboCounter {
         return step;
     }
 
+    /** The step a punch at {@code now} would reach, without counting it. */
+    public int peek(long now, int window, int length) {
+        int len = Math.max(1, length);
+        return step >= len || last == Long.MIN_VALUE || now - last > window ? 1 : step + 1;
+    }
+
     /** True when the last punch counted was the finisher of a combo this long. */
     public boolean finisher(int length) {
         return step >= Math.max(1, length);

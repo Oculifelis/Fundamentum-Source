@@ -310,7 +310,8 @@ public final class PosePlayer {
     // ------------------------------------------------------------------------------------------------ cues
     /**
      * A moment happened for an entity (from {@link Poses#cue}, or called on the client directly): starts the clip the
-     * held item binds to it. "charge" starts the charge clip, which loops until the next cue.
+     * held item binds to it. "charge" starts the charge clip, which loops until a cue with a clip of its own, or the
+     * "charge_end" cue, ends it; a cue the item binds no clip to leaves the charge running.
      */
     public static void cue(int entityId, String cue) {
         var level = Minecraft.getInstance().level;
@@ -332,13 +333,17 @@ public final class PosePlayer {
             play(st, Mode.CHARGE, clip(b, b.charge()), now, 1.0F);
             return;
         }
-        if (st.mode == Mode.CHARGE) {
-            // any other cue ends a charge, even one with no clip of its own
-            st.release(composite(st, now), now, 3.0F);
-        }
         List<String> list = b.cues().get(cue);
         if (list == null || list.isEmpty()) {
+            // a cue this item binds no clip to leaves a charge running; "charge_end" ends one on purpose
+            if (st.mode == Mode.CHARGE && "charge_end".equals(cue)) {
+                st.release(composite(st, now), now, 3.0F);
+            }
             return;
+        }
+        if (st.mode == Mode.CHARGE) {
+            // a cue with a clip of its own ends the charge
+            st.release(composite(st, now), now, 3.0F);
         }
         String name;
         if (list.size() > 1) {

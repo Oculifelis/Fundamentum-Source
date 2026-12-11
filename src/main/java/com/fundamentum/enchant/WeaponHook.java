@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
  * code then uses them. Hooks: on_sweep (radius), on_scythe_hit (damage), on_flail_hit (damage, knockback, charge),
  * on_block (reflect is the chance a blocked projectile flies back), on_staggered (stagger and knockback scale what the
  * holder takes), on_bash (damage, knockback, stagger), on_combo (damage, count is the combo step), on_thrown_hit
- * (damage) and on_kill (the killer's main hand).
+ * (damage), on_spear_hit (damage, a thrown spear's hit, which {@link #cancel} calls off) and on_kill (the killer's main hand).
  */
 public final class WeaponHook {
     public final String hook;
@@ -37,6 +37,11 @@ public final class WeaponHook {
     public int count;
     /** A free tag the weapon may set, like the flail mode. */
     public String mode = "";
+    /**
+     * Set by a listener to call the hit off ({@link #cancel}). Only on_spear_hit reads it: a cancelled thrown spear hit
+     * deals no damage and the spear flies on through that creature, never hitting it again (allies can be spared).
+     */
+    public boolean cancelled;
 
     public WeaponHook(String hook, ServerLevel level, LivingEntity user, ItemStack stack, @Nullable Entity target) {
         this.hook = hook;
@@ -78,6 +83,12 @@ public final class WeaponHook {
 
     public WeaponHook mode(String mode) {
         this.mode = mode;
+        return this;
+    }
+
+    /** Calls the hit off (see {@link #cancelled}; only on_spear_hit reads it). */
+    public WeaponHook cancel() {
+        this.cancelled = true;
         return this;
     }
 

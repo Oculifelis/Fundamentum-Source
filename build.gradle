@@ -131,15 +131,15 @@ minecraft {
                 property 'fundamentum.jadetest', 'true'
                 workingDirectory project.file('run-jadetest')
             }
-            // gradlew runServer -Pboottest / -Pmektest / -Pblueprinttest: worldgen field paths after boot (biome/WorldgenBootTest), alone or with
-            // Mekanism or Blueprint (both make ChunkGenerator.featuresPerStep public), stops the server when done
-            if (project.hasProperty('boottest') || project.hasProperty('mektest') || project.hasProperty('blueprinttest')) {
-                workingDirectory project.file(project.hasProperty('mektest') ? 'run-mektest' : project.hasProperty('blueprinttest') ? 'run-blueprinttest' : 'run-boottest')
-            }
             // gradlew runServer -Papothictest: our shared stats folded into Apothic Attributes' (attribute/ApothicSelfTest), stops the server when done
             if (project.hasProperty('apothictest')) {
                 property 'fundamentum.apothictest', 'true'
                 workingDirectory project.file('run-apothictest')
+            }
+            // gradlew runServer -Pboottest / -Pmektest / -Pblueprinttest: worldgen field paths after boot (biome/WorldgenBootTest), alone or with
+            // Mekanism or Blueprint (both make ChunkGenerator.featuresPerStep public), stops the server when done
+            if (project.hasProperty('boottest') || project.hasProperty('mektest') || project.hasProperty('blueprinttest')) {
+                workingDirectory project.file(project.hasProperty('mektest') ? 'run-mektest' : project.hasProperty('blueprinttest') ? 'run-blueprinttest' : 'run-boottest')
             }
             // gradlew runServer -Ptransfertest: fluid and energy transfer, tanks, item-to-fluid declarations and the command (transfer/TransferSelfTest), stops the server when done
             if (project.hasProperty('transfertest')) {
@@ -185,6 +185,11 @@ minecraft {
             if (project.hasProperty('utilitytest')) {
                 property 'fundamentum.utilitytest', 'true'
                 workingDirectory project.file('run-utilitytest')
+            }
+            // gradlew runServer -Pballtest: the physics ball (ball/BallSelfTest), stops the server when done
+            if (project.hasProperty('balltest')) {
+                property 'fundamentum.balltest', 'true'
+                workingDirectory project.file('run-balltest')
             }
             // gradlew runServer -Pmovementtest: the movement stats on climbing and sprinting (attribute/MovementSelfTest), stops the server when done
             if (project.hasProperty('movementtest')) {
@@ -499,20 +504,6 @@ if (project.hasProperty('stattest')) {
     sourceSets.main.resources.srcDir 'src/stattest/resources'
 }
 
-// The worldgen boot test, only in -Pboottest, -Pmektest or -Pblueprinttest runs; Mekanism and Blueprint come from a local
-// folder (-Pmekdir, -Pblueprintdir) and only ever reach the dev runtime, never a built jar
-if (project.hasProperty('boottest') || project.hasProperty('mektest') || project.hasProperty('blueprinttest')) {
-    sourceSets.main.java.srcDir 'src/boottest/java'
-}
-if (project.hasProperty('mektest')) {
-    repositories { flatDir { dirs project.findProperty('mekdir') ?: 'H:/PrismLauncher/instances/TTSTTS/minecraft/mods' } }
-    dependencies { runtimeOnly fg.deobf('blank:Mekanism-1.20.1:10.4.16.80') }
-}
-if (project.hasProperty('blueprinttest')) {
-    repositories { flatDir { dirs project.findProperty('blueprintdir') ?: "H:/PrismLauncher/instances/Soulrend - Dark Fantasy RPG Soulslike/minecraft/mods" } }
-    dependencies { runtimeOnly fg.deobf('blank:blueprint-1.20.1:7.1.5') }
-}
-
 // The Apothic Attributes test, only in -Papothictest runs: Apothic and Placebo from a local folder (-Papothicdir, default the GTO instance)
 if (project.hasProperty('apothictest')) {
     sourceSets.main.java.srcDir 'src/apothictest/java'
@@ -527,6 +518,20 @@ if (project.hasProperty('apothictest')) {
 if (project.hasProperty('plaintest')) {
     sourceSets.main.java.srcDir 'src/plaintest/java'
     sourceSets.main.resources.srcDir 'src/plaintest/resources'
+}
+
+// The worldgen boot test, only in -Pboottest, -Pmektest or -Pblueprinttest runs; Mekanism and Blueprint come from a local
+// folder (-Pmekdir, -Pblueprintdir) and only ever reach the dev runtime, never a built jar
+if (project.hasProperty('boottest') || project.hasProperty('mektest') || project.hasProperty('blueprinttest')) {
+    sourceSets.main.java.srcDir 'src/boottest/java'
+}
+if (project.hasProperty('mektest')) {
+    repositories { flatDir { dirs project.findProperty('mekdir') ?: 'H:/PrismLauncher/instances/TTSTTS/minecraft/mods' } }
+    dependencies { runtimeOnly fg.deobf('blank:Mekanism-1.20.1:10.4.16.80') }
+}
+if (project.hasProperty('blueprinttest')) {
+    repositories { flatDir { dirs project.findProperty('blueprintdir') ?: "H:/PrismLauncher/instances/Soulrend - Dark Fantasy RPG Soulslike/minecraft/mods" } }
+    dependencies { runtimeOnly fg.deobf('blank:blueprint-1.20.1:7.1.5') }
 }
 
 // The unify test's code and data, only in -Punifytest runs
@@ -582,6 +587,11 @@ if (project.hasProperty('defencetest')) {
 // The utility test's code, only in -Putilitytest runs
 if (project.hasProperty('utilitytest')) {
     sourceSets.main.java.srcDir 'src/utilitytest/java'
+}
+// The physics ball test's code and data, only in -Pballtest runs
+if (project.hasProperty('balltest')) {
+    sourceSets.main.java.srcDir 'src/balltest/java'
+    sourceSets.main.resources.srcDir 'src/balltest/resources'
 }
 // The movement test's code, only in -Pmovementtest runs
 if (project.hasProperty('movementtest')) {

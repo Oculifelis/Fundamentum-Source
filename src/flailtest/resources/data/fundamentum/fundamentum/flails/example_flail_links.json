@@ -3,5 +3,7 @@
   "physics": "links",
   "material": "fundamentum:iron",
   "kind": "fundamentum:multi",
-  "damage": 5
+  "damage": 5,
+  "sneak_use": "hook",
+  "draw": false
 }

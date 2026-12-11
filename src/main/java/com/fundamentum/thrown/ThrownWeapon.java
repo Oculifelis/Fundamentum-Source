@@ -52,16 +52,20 @@ import org.jetbrains.annotations.Nullable;
  * stats' damage through the item's damage enchantments and is a thrower-class hit (its weapon is the thrown item, which
  * {@code Elements.weapon} reads in place of 1.21's {@code getWeaponItem}).
  * Extend it for your own effects through the hooks ({@link #onThrown}, {@link #flightTick}, {@link #onStrike},
- * {@link #onRicochet}, {@link #onGlance}, {@link #onTurnHome}, {@link #onCaught}, {@link #onStick}, {@link #onBreak});
- * the generic {@link ThrownWeapons#THROWN_WEAPON} is this class as it is.
+ * {@link #onRicochet}, {@link #onGlance}, {@link #onTurnHome}, {@link #onCaught}, {@link #onFall}, {@link #onLand},
+ * {@link #onStick}, {@link #onStickEntity}, {@link #onBreak}) and choose what it chases with {@link #isTarget}; the
+ * generic {@link ThrownWeapons#THROWN_WEAPON} is this class as it is. A subclass with its own entity type (see
+ * {@link ThrownWeapons#typeBuilder} and {@link ThrownWeapons#drawAsItem}) reloads from a save as itself.
  */
 public class ThrownWeapon extends ThrowableItemProjectile {
     /** Furthest the thrower of a returning throw may be before it drops. */
     public static final double LEASH = 64;
-    /** How far a ricochet looks for its next enemy. */
+    /** How far a ricochet looks for its next enemy by default (a throw's {@code ricochet_reach} sets its own). */
     public static final double RICOCHET_REACH = 8;
 
     private static final EntityDataAccessor<Boolean> STUCK = SynchedEntityData.defineId(ThrownWeapon.class, EntityDataSerializers.BOOLEAN);
+    /** The creature it is stuck in, or -1 (synced, so the client keeps it moving with that creature). */
+    private static final EntityDataAccessor<Integer> STUCK_IN = SynchedEntityData.defineId(ThrownWeapon.class, EntityDataSerializers.INT);
 
     private ThrownFlight flight = new ThrownFlight(ThrownStats.DEFAULT);
     private final Set<Integer> hit = new HashSet<>();
@@ -69,6 +73,8 @@ public class ThrownWeapon extends ThrowableItemProjectile {
     public int origin = ThrownWeapons.NO_SLOT;
     /** Whether it can be picked up or caught as an item (false for creative throws: they just vanish). */
     public boolean pickup = true;
+    private @Nullable Entity stuckIn;
+    private Vec3 stuckOffset = Vec3.ZERO;
 
     public ThrownWeapon(EntityType<? extends ThrownWeapon> type, Level level) {
         super(type, level);
@@ -99,15 +105,21 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         return flight.returning();
     }
 
-    /** Stuck in a block (synced, so the client stops its spin). */
+    /** Stuck in a block or a creature (synced, so the client stops its spin). */
     public boolean isStuck() {
         return entityData.get(STUCK);
+    }
+
+    /** The id of the creature it is stuck in, or -1 (synced). */
+    public int stuckInId() {
+        return entityData.get(STUCK_IN);
     }
 
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(STUCK, false);
+        entityData.define(STUCK_IN, -1);
     }
 
     @Override
@@ -129,6 +141,19 @@ public class ThrownWeapon extends ThrowableItemProjectile {
                 drop(level);
                 return;
             }
+            if (stuckIn != null) {
+                if (stuckIn.isAlive() && !stuckIn.isRemoved() && stuckIn.level() == level) {
+                    Vec3 at = stuckIn.position().add(stuckOffset);
+                    setPos(at.x, at.y, at.z);
+                    setDeltaMovement(Vec3.ZERO);
+                    return;
+                }
+                // the creature it was in died or left: it falls from there
+                stuckIn = null;
+                entityData.set(STUCK_IN, -1);
+                flight.unstick();
+                entityData.set(STUCK, false);
+            }
             if (flight.stuck()) {
                 if (level.noCollision(this, getBoundingBox().inflate(0.06))) {
                     // the block it was in is gone
@@ -146,7 +171,7 @@ public class ThrownWeapon extends ThrowableItemProjectile {
                 return;
             }
             boolean wasReturning = flight.returning();
-            if (flight.phase() == ThrownFlight.Phase.OUTBOUND && stats().returns() != null && stats().returns().seek() > 0) {
+            if (flight.phase() == ThrownFlight.Phase.OUTBOUND && stats().seekReach() > 0) {
                 seek(level, owner);
             }
             WhipVec v = flight.tick(pos, vec(getDeltaMovement()), home);
@@ -157,7 +182,7 @@ public class ThrownWeapon extends ThrowableItemProjectile {
             noPhysics = flight.returning();
             setDeltaMovement(v.x(), v.y(), v.z());
             flightTick(level);
-        } else if (isStuck()) {
+        } else if (isStuck() && stuckInId() < 0) {
             return;
         }
         super.tick();
@@ -193,7 +218,7 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         DamageSource source = damageSources().thrown(this, owner == null ? this : owner);
         ItemStack weapon = getItem();
         MobType type = target instanceof LivingEntity living ? living.getMobType() : MobType.UNDEFINED;
-        float damage = (float) stats().hitDamage() + EnchantmentHelper.getDamageBonus(weapon, type);
+        float damage = (float) flight.hitDamage() + EnchantmentHelper.getDamageBonus(weapon, type);
         if (owner instanceof LivingEntity user) {
             damage = FEnchantments.fire(new WeaponHook("on_thrown_hit", level, user, weapon, target).damage(damage)
                 .mode(flight.returning() ? "return" : "out")).damage;
@@ -212,7 +237,7 @@ public class ThrownWeapon extends ThrowableItemProjectile {
             if (next != null) {
                 Vec3 to = next.getBoundingBox().getCenter().subtract(position());
                 flight.ricochet(to.length());
-                setDeltaMovement(to.normalize().scale(stats().throwSpeed()));
+                setDeltaMovement(to.normalize().scale(flight.ricochetSpeed(getDeltaMovement().length())));
                 onRicochet(level, next);
             } else {
                 then = flight.noRicochetTarget();
@@ -224,7 +249,14 @@ public class ThrownWeapon extends ThrowableItemProjectile {
                 hit.add(target.getId());
                 onTurnHome(level);
             }
-            case FALL -> setDeltaMovement(getDeltaMovement().scale(ThrownFlight.DEFLECT));
+            case FALL -> {
+                if (stats().sticksInEntity() && hurt && target.isAlive()) {
+                    stickIn(level, target);
+                } else {
+                    setDeltaMovement(getDeltaMovement().scale(ThrownFlight.DEFLECT));
+                    onFall(level, target);
+                }
+            }
             case BREAK -> breakApart(level);
             default -> { }
         }
@@ -251,13 +283,21 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         }
     }
 
-    /** Turns the outbound heading part of the way toward the nearest enemy within {@code seek} (a shulker bullet's chase). */
+    /**
+     * Whether it may chase or ricochet to {@code e} ({@link #seek} and {@link #nextEnemy} both ask): by default a living
+     * enemy that is not the thrower. Creatures already hit this leg are left out before this is asked.
+     */
+    protected boolean isTarget(Entity e) {
+        return e instanceof LivingEntity living && living.isAlive() && e != getOwner() && e instanceof Enemy;
+    }
+
+    /** Turns the outbound heading part of the way toward the nearest target within its seek reach (a shulker bullet's chase). */
     protected void seek(ServerLevel level, @Nullable Entity owner) {
-        ThrownStats.Returns back = stats().returns();
+        double reach = stats().seekReach();
         LivingEntity best = null;
-        double bestD = back.seek() * back.seek();
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(back.seek()),
-            e -> e.isAlive() && e != owner && e instanceof Enemy && !hit.contains(e.getId()))) {
+        double bestD = reach * reach;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(reach),
+            e -> !hit.contains(e.getId()) && isTarget(e))) {
             double d = e.distanceToSqr(this);
             if (d < bestD) {
                 bestD = d;
@@ -270,15 +310,15 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         }
         Vec3 to = best.getBoundingBox().getCenter().subtract(position()).normalize();
         Vec3 dir = move.normalize();
-        setDeltaMovement(dir.add(to.subtract(dir).scale(back.seekTurn())).normalize().scale(move.length()));
+        setDeltaMovement(dir.add(to.subtract(dir).scale(stats().seekRate())).normalize().scale(move.length()));
     }
 
-    /** The nearest living enemy in ricochet reach not yet hit this leg, or null. */
+    /** The nearest target ({@link #isTarget}) in ricochet reach not yet hit this leg, or null. */
     protected @Nullable LivingEntity nextEnemy(ServerLevel level, @Nullable Entity owner) {
         LivingEntity best = null;
         double bestD = Double.MAX_VALUE;
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(RICOCHET_REACH),
-            e -> e.isAlive() && e != owner && e instanceof Enemy && !hit.contains(e.getId()))) {
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(flight.ricochetReach()),
+            e -> !hit.contains(e.getId()) && isTarget(e))) {
             double d = e.distanceToSqr(this);
             if (d < bestD) {
                 bestD = d;
@@ -298,7 +338,8 @@ public class ThrownWeapon extends ThrowableItemProjectile {
             case GLANCE -> {
                 Direction face = result.getDirection();
                 WhipVec v = ThrownFlight.reflect(vec(getDeltaMovement()), new WhipVec(face.getStepX(), face.getStepY(), face.getStepZ()));
-                setDeltaMovement(v.x(), v.y(), v.z());
+                double k = flight.glanceSpeed();
+                setDeltaMovement(v.x() * k, v.y() * k, v.z() * k);
                 onGlance(level, result);
             }
             case TURN_HOME -> {
@@ -306,6 +347,7 @@ public class ThrownWeapon extends ThrowableItemProjectile {
                 onTurnHome(level);
             }
             case STICK -> {
+                onLand(level, result);
                 Vec3 move = getDeltaMovement();
                 if (move.lengthSqr() > 1.0E-6) {
                     setYRot((float) (Mth.atan2(move.x, move.z) * (180.0 / Math.PI)));
@@ -317,16 +359,30 @@ public class ThrownWeapon extends ThrowableItemProjectile {
                 entityData.set(STUCK, true);
                 onStick(level, result);
             }
-            case DROP -> drop(level);
+            case DROP -> {
+                onLand(level, result);
+                drop(level);
+            }
             case BREAK -> breakApart(level);
             case NONE -> { }
         }
     }
 
-    /** A stuck or spent throw is picked up by the player who walks into it. */
+    /** Sticks it in {@code target} where it is: it moves with the creature and falls when that creature dies. */
+    protected void stickIn(ServerLevel level, Entity target) {
+        flight.stickInCreature();
+        stuckIn = target;
+        stuckOffset = position().subtract(target.position());
+        setDeltaMovement(Vec3.ZERO);
+        entityData.set(STUCK, true);
+        entityData.set(STUCK_IN, target.getId());
+        onStickEntity(level, target);
+    }
+
+    /** A stuck or spent throw is picked up by the player who walks into it (not while it is stuck in a creature). */
     @Override
     public void playerTouch(Player player) {
-        if (level().isClientSide() || !(flight.stuck() || flight.phase() == ThrownFlight.Phase.FALLING && onGround())) {
+        if (level().isClientSide() || stuckIn != null || !(flight.stuck() || flight.phase() == ThrownFlight.Phase.FALLING && onGround())) {
             return;
         }
         if (!pickup) {
@@ -364,6 +420,17 @@ public class ThrownWeapon extends ThrowableItemProjectile {
 
     /** A returning throw just turned home. */
     protected void onTurnHome(ServerLevel level) { }
+
+    /** A throw that does not come back spent its pierce on {@code target} and is falling from it. */
+    protected void onFall(ServerLevel level, Entity target) { }
+
+    /** A throw that does not come back came down on a block: about to stick in it or drop. */
+    protected void onLand(ServerLevel level, BlockHitResult result) { }
+
+    /** It just stuck in a creature ({@code "sticks_in_entity"}). Plays the trident's hit. */
+    protected void onStickEntity(ServerLevel level, Entity target) {
+        level.playSound(null, blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 0.8F, 1.2F);
+    }
 
     /** It just stuck in a block. Plays the trident's thunk. */
     protected void onStick(ServerLevel level, BlockHitResult result) {
@@ -408,7 +475,8 @@ public class ThrownWeapon extends ThrowableItemProjectile {
     @Override
     public void addAdditionalSaveData(CompoundTag output) {
         super.addAdditionalSaveData(output);
-        output.putString("flight", flight.phase().name());
+        // stuck in a creature does not survive a reload: it falls from where it was
+        output.putString("flight", stuckIn != null ? ThrownFlight.Phase.FALLING.name() : flight.phase().name());
         output.putInt("age", flight.age());
         output.putInt("origin", origin);
         output.putBoolean("pickup", pickup);
@@ -416,6 +484,8 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         output.putInt("pierced", flight.pierced());
         output.putInt("bounces_used", flight.bouncesUsed());
         output.putInt("home_ticks", flight.homeTicks());
+        output.putInt("glances_used", flight.glancesUsed());
+        output.putInt("ricochets_used", flight.ricochetsUsed());
         output.putString("stats", stats().toJson().toString());
     }
 
@@ -429,7 +499,8 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         }
         flight = new ThrownFlight(stats);
         flight.restore(input.getString("flight"), input.getDouble("travelled"), input.getInt("pierced"),
-            input.getInt("bounces_used"), input.getInt("age"), input.getInt("home_ticks"));
+            input.getInt("bounces_used"), input.getInt("age"), input.getInt("home_ticks"),
+            input.getInt("glances_used"), input.getInt("ricochets_used"));
         origin = input.contains("origin") ? input.getInt("origin") : ThrownWeapons.NO_SLOT;
         pickup = !input.contains("pickup") || input.getBoolean("pickup");
         entityData.set(STUCK, flight.stuck());

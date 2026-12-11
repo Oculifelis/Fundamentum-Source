@@ -94,4 +94,26 @@ class ThrownStatsTest {
         assertEquals(ThrownStats.DEFAULT, ThrownStats.BOOMERANG.withJson(ThrownStats.DEFAULT.toJson()));
         assertEquals(10.5, s.hitDamage(), 1e-9);
     }
+
+    @Test
+    void bounceSeekAndStickFieldsReadAndRoundTrip() {
+        ThrownStats s = ThrownStats.DEFAULT.withJson(json("{\"bounces\": 2, \"seek\": 6, \"seek_turn\": 0.4, \"sticks_in_entity\": true}"));
+        assertEquals(2, s.bounces());
+        assertEquals(2, s.bounceCount());
+        assertEquals(6, s.seekReach(), 1e-9);
+        assertEquals(0.4, s.seekRate(), 1e-9);
+        assertTrue(s.sticksInEntity());
+        assertEquals(s, ThrownStats.DEFAULT.withJson(s.toJson()));
+        assertEquals(0, ThrownStats.DEFAULT.bounces());
+        assertFalse(ThrownStats.DEFAULT.sticksInEntity());
+        // a returning throw keeps using its returns block
+        ThrownStats b = ThrownStats.BOOMERANG.withJson(json("{\"bounces\": 5, \"seek\": 9}"));
+        assertEquals(b.returns().bounces(), b.bounceCount());
+        assertEquals(b.returns().seek(), b.seekReach(), 1e-9);
+        // clamps
+        ThrownStats c = ThrownStats.DEFAULT.withJson(json("{\"bounces\": -3, \"seek\": 500, \"seek_turn\": 4}"));
+        assertEquals(0, c.bounces());
+        assertEquals(64, c.seek(), 1e-9);
+        assertEquals(1, c.seekTurn(), 1e-9);
+    }
 }

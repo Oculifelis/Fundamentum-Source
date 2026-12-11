@@ -33,6 +33,8 @@ public final class ThrownFlight {
     private double travelled;
     private int pierced;
     private int bouncesUsed;
+    private int glancesUsed;
+    private int ricochetsUsed;
     private int age;
     private int homeTicks;
     private boolean pierceSpent;
@@ -66,7 +68,7 @@ public final class ThrownFlight {
     }
 
     public int bouncesLeft() {
-        return stats.returns() == null ? 0 : stats.returns().bounces() - bouncesUsed;
+        return stats.bounceCount() - bouncesUsed;
     }
 
     /** Turns a returning throw home now (the one change of phase it gets). */
@@ -111,10 +113,48 @@ public final class ThrownFlight {
         return to.normalize(WhipVec.ZERO).scale(Math.min(speed, d));
     }
 
-    /** Outbound speed: the throw speed, times {@code bounce_speedup} for each bounce taken. */
+    /**
+     * Outbound speed: the throw speed, times {@code bounce_speed} for each bounce taken, and for a returning throw times
+     * {@code bounce_speedup} for each bounce too.
+     */
     public double outSpeed() {
         ThrownStats.Returns back = stats.returns();
-        return back == null ? stats.throwSpeed() : stats.throwSpeed() * Math.pow(back.bounceSpeedup(), bouncesUsed);
+        double s = stats.throwSpeed() * Math.pow(stats.bounce().speed(), bouncesUsed);
+        return back == null ? s : s * Math.pow(back.bounceSpeedup(), bouncesUsed);
+    }
+
+    /**
+     * The speed to fly on with after a ricochet (call it after {@link #ricochet}): {@link #outSpeed} when
+     * {@code ricochet_resets_speed} is on, else {@code current} times {@code bounce_speed}.
+     */
+    public double ricochetSpeed(double current) {
+        return stats.bounce().ricochetResetsSpeed() ? outSpeed() : current * stats.bounce().speed();
+    }
+
+    /** Speed multiplier on the velocity glanced off a wall ({@code bounce_speed}). */
+    public double glanceSpeed() {
+        return stats.bounce().speed();
+    }
+
+    /**
+     * Damage of a creature hit now: {@link ThrownStats#hitDamage} plus {@code bounce_damage} for each bounce already taken,
+     * never below 0.
+     */
+    public double hitDamage() {
+        return Math.max(0, stats.hitDamage() + stats.bounce().damage() * bouncesUsed);
+    }
+
+    /** Blocks around a hit in which a ricochet looks for its next enemy ({@code ricochet_reach}). */
+    public double ricochetReach() {
+        return stats.bounce().ricochetReach();
+    }
+
+    private boolean canRicochet() {
+        return bouncesLeft() > 0 && stats.bounce().ricochetAllowed(ricochetsUsed);
+    }
+
+    private boolean canGlance() {
+        return bouncesLeft() > 0 && stats.bounce().glanceAllowed(glancesUsed);
     }
 
     /** Close enough to be caught (only on the way home). */
@@ -128,8 +168,8 @@ public final class ThrownFlight {
     }
 
     /**
-     * A creature was hit. A breaking throw breaks. Out, a returning throw ricochets on to the next enemy while bounces are
-     * left ({@link HitResult#RICOCHET}: the caller aims it, calling {@link #ricochet} or, with no enemy in reach,
+     * A creature was hit. A breaking throw breaks. Out, a throw ricochets on to the next enemy while bounces are
+     * left and its {@code ricochets} limit allows ({@link HitResult#RICOCHET}: the caller aims it, calling {@link #ricochet} or, with no enemy in reach,
      * {@link #noRicochetTarget}); else it uses one pierce, and with none left a returning throw turns home and any other
      * falls ({@link HitResult#FALL}: the caller turns it back off the creature, see {@link #DEFLECT}). Home, hits change
      * nothing.
@@ -142,7 +182,7 @@ public final class ThrownFlight {
             return HitResult.BREAK;
         }
         pierceSpent = stats.pierce() != ThrownStats.UNLIMITED && pierced++ >= stats.pierce();
-        if (bouncesLeft() > 0) {
+        if (canRicochet()) {
             return HitResult.RICOCHET;
         }
         return pierceSpent ? spent() : HitResult.PASS;
@@ -165,13 +205,16 @@ public final class ThrownFlight {
     /** A ricochet was taken: one bounce used, and it gets a fresh stretch of range to reach the new target. */
     public void ricochet(double distance) {
         bouncesUsed++;
-        double range = stats.returns() == null ? 0 : stats.returns().range();
-        travelled = Math.max(0, Math.min(travelled, range - distance - 1));
+        ricochetsUsed++;
+        if (stats.returns() != null) {
+            travelled = Math.max(0, Math.min(travelled, stats.returns().range() - distance - 1));
+        }
     }
 
     /**
-     * A block was hit. A breaking throw breaks. A returning throw out glances off while bounces are left, else turns home;
-     * home, blocks do nothing. Any other throw sticks in the block or drops.
+     * A block was hit. A breaking throw breaks. A returning throw out glances off while bounces are left (and its
+     * {@code glances} limit allows), else turns home; home, blocks do nothing. Any other throw glances off while its own
+     * bounces last, then sticks in the block or drops.
      */
     public BlockResult onBlock() {
         if (phase == Phase.RETURNING || phase == Phase.STUCK) {
@@ -181,18 +224,29 @@ public final class ThrownFlight {
             return BlockResult.BREAK;
         }
         if (stats.returning()) {
-            if (bouncesLeft() > 0) {
+            if (canGlance()) {
                 bouncesUsed++;
+                glancesUsed++;
                 return BlockResult.GLANCE;
             }
             turnHome();
             return BlockResult.TURN_HOME;
+        }
+        if (phase == Phase.OUTBOUND && canGlance()) {
+            bouncesUsed++;
+            glancesUsed++;
+            return BlockResult.GLANCE;
         }
         if (stats.sticksInTarget()) {
             phase = Phase.STUCK;
             return BlockResult.STICK;
         }
         return BlockResult.DROP;
+    }
+
+    /** It stuck in a creature ({@link ThrownStats#sticksInEntity}): still, like a throw stuck in a block. */
+    public void stickInCreature() {
+        phase = Phase.STUCK;
     }
 
     /** The block it was stuck in is gone: it falls again (and lands, sticking or dropping, as before). */
@@ -221,6 +275,14 @@ public final class ThrownFlight {
         return homeTicks;
     }
 
+    public int glancesUsed() {
+        return glancesUsed;
+    }
+
+    public int ricochetsUsed() {
+        return ricochetsUsed;
+    }
+
     /** Puts back a saved flight. An unknown phase name flies out. */
     public void restore(String phaseName, double travelled, int pierced, int bouncesUsed, int age, int homeTicks) {
         this.phase = parse(phaseName);
@@ -229,6 +291,14 @@ public final class ThrownFlight {
         this.bouncesUsed = bouncesUsed;
         this.age = age;
         this.homeTicks = homeTicks;
+    }
+
+    /** Puts back a saved flight with its wall and creature bounce counts (older saves have neither: use 0). */
+    public void restore(String phaseName, double travelled, int pierced, int bouncesUsed, int age, int homeTicks, int glancesUsed,
+                        int ricochetsUsed) {
+        restore(phaseName, travelled, pierced, bouncesUsed, age, homeTicks);
+        this.glancesUsed = glancesUsed;
+        this.ricochetsUsed = ricochetsUsed;
     }
 
     /** The phase of this name; unknown names (and older Ostentum hatchet saves' OUTBOUND / RETURNING) parse as they are. */

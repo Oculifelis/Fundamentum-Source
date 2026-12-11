@@ -88,6 +88,36 @@ public final class FlailsClient {
         }
     }
 
+    /**
+     * The flail {@code player} holds as this client shows it (chain points, mode, charge), or null when none is shown. A mod
+     * whose flail has {@code "draw": false} draws its own look from it; see also {@link #points}.
+     */
+    public static @Nullable FlailSim shown(Player player) {
+        Shown s = SHOWN.get(player.getId());
+        return s == null ? null : s.sim;
+    }
+
+    /**
+     * The shown chain of {@code player}'s flail at partial tick {@code pt}, in world space: one array per head, from the hand
+     * (index 0) to the head (last). Null when no flail is shown.
+     */
+    public static @Nullable Vec3[][] points(Player player, float pt) {
+        Shown s = SHOWN.get(player.getId());
+        if (s == null) {
+            return null;
+        }
+        Vec3[][] out = new Vec3[s.sim.points.length][];
+        for (int h = 0; h < out.length; h++) {
+            int n = s.sim.points[h].length;
+            out[h] = new Vec3[n];
+            for (int i = 0; i < n; i++) {
+                WhipVec a = h < s.before.length && i < s.before[h].length ? s.before[h][i] : s.sim.points[h][i];
+                out[h][i] = i == 0 ? Flails.grip(player, pt, s.spec) : Flails.vec(a.lerp(s.sim.points[h][i], pt));
+            }
+        }
+        return out;
+    }
+
     private static @Nullable Shown shown(Player player, ResourceLocation item) {
         FlailSpec spec = Flails.spec(item);
         if (spec == null) {
@@ -128,12 +158,13 @@ public final class FlailsClient {
         }
         SHOWN.keySet().removeIf(id -> !(level.getEntity(id) instanceof Player));
         // Use with a flail or a scythe in hand goes to the server, down and up.
-        boolean flail = own != null && Flails.takesInput(own.getMainHandItem());
+        boolean sneak = own != null && own.isShiftKeyDown();
+        boolean flail = own != null && Flails.takesInput(own.getMainHandItem(), sneak);
         boolean scythe = own != null && Scythes.spec(own.getMainHandItem()) != null;
         boolean down = mc.screen == null && mc.options.keyUse.isDown();
         if ((flail && down) != flailUse) {
             flailUse = flail && down;
-            Flails.CHANNEL.sendToServer(new Flails.UsePayload(flailUse));
+            Flails.CHANNEL.sendToServer(new Flails.UsePayload(flailUse, sneak));
         }
         if ((scythe && down) != scytheUse) {
             scytheUse = scythe && down;
@@ -149,7 +180,7 @@ public final class FlailsClient {
             return;
         }
         ScytheSpec scythe = Scythes.spec(player.getMainHandItem());
-        boolean ours = Flails.takesInput(player.getMainHandItem())
+        boolean ours = Flails.takesInput(player.getMainHandItem(), player.isShiftKeyDown())
             || scythe != null && scythe.moveOn(player.isShiftKeyDown() ? "sneak_use" : "use") != null;
         if (ours) {
             event.setCanceled(true);
@@ -171,7 +202,7 @@ public final class FlailsClient {
         Vec3 cam = event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         SHOWN.forEach((id, s) -> {
-            if (!(level.getEntity(id) instanceof Player player) || player.isInvisible()
+            if (!s.spec.draw || !(level.getEntity(id) instanceof Player player) || player.isInvisible()
                 || player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson() && s.sim.mode == FlailSim.Mode.IDLE) {
                 return;
             }

@@ -23,6 +23,7 @@ run-slottestcurios/
 run-unifytest/
 run-multiblocktest/
 run-transfertest/
+run-aurahooktest*/
 run-goaltest/
 run-climatetest/
 run-systemstest/

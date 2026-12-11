@@ -26,9 +26,19 @@ import org.jetbrains.annotations.Nullable;
  * @param consumable       a throw takes one item off the stack instead of costing durability (knives, shuriken)
  * @param maxTicks         a flight that has not landed or come home by then drops as an item
  * @param returns          the boomerang part, or null for a throw that does not come back
+ * @param bounces          ricochets of a throw that does not come back: a hit flies on to the nearest other enemy, a block
+ *                         hit glances off (a returning throw uses its {@link Returns#bounces} instead)
+ * @param seek             blocks around it in which a throw that does not come back steers toward the nearest enemy (0 flies
+ *                         straight; a returning throw uses {@link Returns#seek})
+ * @param seekTurn         how much of the way toward that enemy the heading turns each tick (0 to 1)
+ * @param sticksInEntity   a throw that does not come back sticks in the creature that spent its pierce, and drops when that
+ *                         creature dies
+ * @param bounce           how bounces behave (wall and creature limits, speed and damage per bounce, ricochet reach), for
+ *                         every throw; {@link Bounce#DEFAULT} is the behaviour from before these fields existed
  */
 public record ThrownStats(double throwSpeed, double gravity, int pierce, double damage, double damageMultiplier,
-                          boolean sticksInTarget, boolean breaksOnHit, boolean consumable, int maxTicks, @Nullable Returns returns) {
+                          boolean sticksInTarget, boolean breaksOnHit, boolean consumable, int maxTicks, @Nullable Returns returns,
+                          int bounces, double seek, double seekTurn, boolean sticksInEntity, Bounce bounce) {
     /** A plain thrown knife: 1.5 a tick, light drop, stops at the first creature, sticks in blocks. */
     public static final ThrownStats DEFAULT = new ThrownStats(1.5, 0.03, 0, 4, 1, true, false, false, 200, null);
     /** A plain wooden boomerang: straight flight, unlimited pierce, {@link Returns#DEFAULT}. */
@@ -91,7 +101,83 @@ public record ThrownStats(double throwSpeed, double gravity, int pierce, double 
         }
     }
 
+    /**
+     * How a throw's bounces behave. Every bounce, off a wall (a glance) or on to the next creature (a ricochet), comes out
+     * of the one bounce count ({@link #bounces} or {@link Returns#bounces}); these fields shape them. The data names sit
+     * at the top level of a throw's JSON and apply to returning throws too.
+     *
+     * @param glances             most wall glances in one flight ({@code "glances"}); -1 is no limit of its own
+     * @param ricochets           most creature ricochets in one flight ({@code "ricochets"}); -1 is no limit of its own, 0
+     *                            gives wall-only bounces
+     * @param speed               speed multiplier for each bounce ({@code "bounce_speed"}, 1 keeps it the same)
+     * @param damage              damage added to a hit for each bounce taken before it ({@code "bounce_damage"}, can be
+     *                            negative; a hit never goes below 0)
+     * @param ricochetResetsSpeed a ricochet sets the speed back to the throw speed (times {@code speed} for each bounce
+     *                            taken) instead of keeping the speed it had ({@code "ricochet_resets_speed"})
+     * @param ricochetReach       blocks around the hit in which a ricochet looks for its next enemy ({@code "ricochet_reach"})
+     */
+    public record Bounce(int glances, int ricochets, double speed, double damage, boolean ricochetResetsSpeed, double ricochetReach) {
+        /** No limits of their own, speed and damage unchanged, ricochets reset the speed, 8 blocks of reach. */
+        public static final Bounce DEFAULT = new Bounce(-1, -1, 1, 0, true, 8);
+
+        public Bounce {
+            glances = Math.max(-1, glances);
+            ricochets = Math.max(-1, ricochets);
+            speed = clamp(speed, 0.05, 4);
+            damage = Double.isNaN(damage) ? 0 : damage;
+            ricochetReach = clamp(ricochetReach, 0, 64);
+        }
+
+        /** Whether another glance is allowed after {@code used} of them. */
+        public boolean glanceAllowed(int used) {
+            return glances < 0 || used < glances;
+        }
+
+        /** Whether another ricochet is allowed after {@code used} of them. */
+        public boolean ricochetAllowed(int used) {
+            return ricochets < 0 || used < ricochets;
+        }
+
+        /** These fields with the top-level bounce names present in {@code json} laid over. */
+        public Bounce withJson(JsonObject json) {
+            return new Bounce((int) Math.round(num(json, "glances", glances)), (int) Math.round(num(json, "ricochets", ricochets)),
+                num(json, "bounce_speed", speed), num(json, "bounce_damage", damage),
+                bool(json, "ricochet_resets_speed", ricochetResetsSpeed), num(json, "ricochet_reach", ricochetReach));
+        }
+
+        /** Writes the bounce names into {@code o}. */
+        public void write(JsonObject o) {
+            o.addProperty("glances", glances);
+            o.addProperty("ricochets", ricochets);
+            o.addProperty("bounce_speed", speed);
+            o.addProperty("bounce_damage", damage);
+            o.addProperty("ricochet_resets_speed", ricochetResetsSpeed);
+            o.addProperty("ricochet_reach", ricochetReach);
+        }
+    }
+
+    /** Stats with the default {@link Bounce} rules. */
+    public ThrownStats(double throwSpeed, double gravity, int pierce, double damage, double damageMultiplier, boolean sticksInTarget,
+                       boolean breaksOnHit, boolean consumable, int maxTicks, @Nullable Returns returns, int bounces, double seek,
+                       double seekTurn, boolean sticksInEntity) {
+        this(throwSpeed, gravity, pierce, damage, damageMultiplier, sticksInTarget, breaksOnHit, consumable, maxTicks, returns,
+            bounces, seek, seekTurn, sticksInEntity, Bounce.DEFAULT);
+    }
+
+    /** Stats without the bounce, seek and stick-in-creature fields (none of them). */
+    public ThrownStats(double throwSpeed, double gravity, int pierce, double damage, double damageMultiplier, boolean sticksInTarget,
+                       boolean breaksOnHit, boolean consumable, int maxTicks, @Nullable Returns returns) {
+        this(throwSpeed, gravity, pierce, damage, damageMultiplier, sticksInTarget, breaksOnHit, consumable, maxTicks, returns,
+            0, 0, 0.25, false, Bounce.DEFAULT);
+    }
+
     public ThrownStats {
+        if (bounce == null) {
+            bounce = Bounce.DEFAULT;
+        }
+        bounces = Math.max(0, bounces);
+        seek = clamp(seek, 0, 64);
+        seekTurn = clamp(seekTurn, 0, 1);
         throwSpeed = clamp(throwSpeed, 0.05, 10);
         gravity = clamp(gravity, 0, 1);
         pierce = Math.max(UNLIMITED, pierce);
@@ -105,6 +191,21 @@ public record ThrownStats(double throwSpeed, double gravity, int pierce, double 
         return returns != null;
     }
 
+    /** Ricochets this throw has: the returning block's, else its own {@link #bounces}. */
+    public int bounceCount() {
+        return returns != null ? returns.bounces() : bounces;
+    }
+
+    /** Blocks in which it steers toward an enemy: the returning block's, else its own {@link #seek}. */
+    public double seekReach() {
+        return returns != null ? returns.seek() : seek;
+    }
+
+    /** How much of the way toward that enemy it turns each tick. */
+    public double seekRate() {
+        return returns != null ? returns.seekTurn() : seekTurn;
+    }
+
     /** Hit damage: {@code damage * damage_multiplier}. */
     public double hitDamage() {
         return damage * damageMultiplier;
@@ -113,7 +214,9 @@ public record ThrownStats(double throwSpeed, double gravity, int pierce, double 
     /**
      * These stats with the fields present in {@code json} laid over: {@code throw_speed}, {@code gravity}, {@code pierce},
      * {@code damage}, {@code damage_multiplier}, {@code sticks_in_target}, {@code breaks_on_hit}, {@code consumable},
-     * {@code max_ticks}, and {@code returns}: an object of {@link Returns} fields ({@code range}, {@code return_speed},
+     * {@code max_ticks}, {@code bounces}, {@code seek}, {@code seek_turn}, {@code sticks_in_entity}, the {@link Bounce} names
+     * ({@code glances}, {@code ricochets}, {@code bounce_speed}, {@code bounce_damage}, {@code ricochet_resets_speed},
+     * {@code ricochet_reach}), and {@code returns}: an object of {@link Returns} fields ({@code range}, {@code return_speed},
      * {@code return_accel}, {@code hits_on_return}, {@code bounces}, {@code bounce_speedup}, {@code seek}, {@code seek_turn},
      * {@code silent_return}) laid over this throw's (or the defaults), {@code true}
      * for the defaults, or {@code false} for a throw that does not come back. Each number can also be a step object
@@ -139,7 +242,12 @@ public record ThrownStats(double throwSpeed, double gravity, int pierce, double 
             bool(json, "breaks_on_hit", breaksOnHit),
             bool(json, "consumable", consumable),
             (int) Math.round(num(json, "max_ticks", maxTicks)),
-            back);
+            back,
+            (int) Math.round(num(json, "bounces", bounces)),
+            num(json, "seek", seek),
+            num(json, "seek_turn", seekTurn),
+            bool(json, "sticks_in_entity", sticksInEntity),
+            bounce.withJson(json));
     }
 
     /**
@@ -157,7 +265,7 @@ public record ThrownStats(double throwSpeed, double gravity, int pierce, double 
             ticks = Math.max(ticks, (int) Math.ceil(3 * back.range / Math.min(speed, back.returnSpeed)) + 40);
         }
         return new ThrownStats(speed, gravity, pierce == UNLIMITED ? UNLIMITED : pierce + pierceAdd, damage, damageMultiplier,
-            sticksInTarget, breaksOnHit, consumable, ticks, back);
+            sticksInTarget, breaksOnHit, consumable, ticks, back, bounces, seek, seekTurn, sticksInEntity, bounce);
     }
 
     /** The stats as JSON, the same names {@link #withJson} reads (for saving a throw, and for docs). */
@@ -172,6 +280,11 @@ public record ThrownStats(double throwSpeed, double gravity, int pierce, double 
         o.addProperty("breaks_on_hit", breaksOnHit);
         o.addProperty("consumable", consumable);
         o.addProperty("max_ticks", maxTicks);
+        o.addProperty("bounces", bounces);
+        o.addProperty("seek", seek);
+        o.addProperty("seek_turn", seekTurn);
+        o.addProperty("sticks_in_entity", sticksInEntity);
+        bounce.write(o);
         if (returns != null) {
             o.add("returns", returns.toJson());
         } else {
