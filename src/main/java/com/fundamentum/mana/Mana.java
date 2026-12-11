@@ -99,14 +99,16 @@ public final class Mana {
         return source(entity).map(s -> s.regenPerTick(entity)).orElse(0.0);
     }
 
-    /** Whether the entity has at least {@code amount}. */
+    /** Whether the entity has at least {@code amount}, times its spell_cost. */
     public static boolean canSpend(LivingEntity entity, double amount) {
-        if (amount <= 0) return amount == 0;
-        return source(entity).map(s -> s.get(entity) >= amount).orElse(false);
+        double cost = com.fundamentum.attribute.MagicStats.cost(entity, amount);
+        if (cost <= 0) return cost == 0;
+        return source(entity).map(s -> s.get(entity) >= cost).orElse(false);
     }
 
-    /** Takes {@code amount}, all or nothing. A negative amount is refused; 0 always succeeds. */
+    /** Takes {@code amount} times the entity's spell_cost, all or nothing. A negative amount is refused; 0 always succeeds. */
     public static boolean spend(LivingEntity entity, double amount) {
+        amount = com.fundamentum.attribute.MagicStats.cost(entity, amount);
         if (amount <= 0) return amount == 0;
         Optional<ManaSource> s = source(entity);
         if (s.isEmpty() || s.get().get(entity) < amount) return false;

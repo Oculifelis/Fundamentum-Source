@@ -322,7 +322,7 @@ public final class Sentries {
             Summons.SPAWNING.set(false);
         }
         long now = level.getGameTime();
-        LIVE.put(mob, new Live(def, owner.getUUID(), def.lifetime() > 0 ? now + def.lifetime() : Long.MAX_VALUE, now + def.interval()));
+        LIVE.put(mob, new Live(def, owner.getUUID(), def.lifetime() > 0 ? now + com.fundamentum.attribute.MagicStats.lifetime(owner, def.lifetime()) : Long.MAX_VALUE, now + def.interval()));
         if (owner instanceof FakePlayer) {
             FAKE_OWNERS.put(owner.getUUID(), owner);
         }
