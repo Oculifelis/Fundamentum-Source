@@ -71,7 +71,8 @@ public final class Effects {
     public record VanillaCure(List<ResourceLocation> cures, List<ResourceLocation> effects) {}
 
     public static final DataTable<VanillaCure> VANILLA_CURES = DataTables.register(ResourceLocation.fromNamespaceAndPath("fundamentum", "effect_cures"),
-        "fundamentum/effect_cures", json -> new VanillaCure(ids(json.get("cures")), ids(json.get("effects"))));
+        "fundamentum/effect_cures", json -> new VanillaCure(ids(json.get("cures")), ids(json.get("effects"))))
+        .synced();
 
     // ---- definitions ----------------------------------------------------------------------------------------------
 

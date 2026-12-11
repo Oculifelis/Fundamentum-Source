@@ -398,9 +398,9 @@ public final class Survival {
                 if (!when(p, r.when())) continue;
                 if (r.climate() != null) {
                     double target = climate(p.level(), p.blockPosition(), r.climate()) * r.scale() + r.offset();
-                    steps.add(new double[] {1, target, Meter.clamp(r.rate(), 0, 1)});
+                    steps.add(new double[] {1, target, Meter.clamp(com.fundamentum.attribute.SurvivalStats.rate(p, r.stat(), r.rate()), 0, 1)});
                 } else if (r.amount() != 0) {
-                    steps.add(new double[] {0, r.amount()});
+                    steps.add(new double[] {0, com.fundamentum.attribute.SurvivalStats.amount(p, r.stat(), r.amount())});
                 }
             }
             plan.put(m.id(), steps.toArray(new double[0][]));

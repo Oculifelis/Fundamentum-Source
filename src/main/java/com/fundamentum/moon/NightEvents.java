@@ -85,7 +85,7 @@ public final class NightEvents {
     public static final String REPLACED = "replaced";
 
     public static final DataTable<JsonObject> EVENTS = DataTables.registerJson(ResourceLocation.fromNamespaceAndPath("fundamentum", "night_events"),
-        "fundamentum/night_events").onLoad(t -> load(t.rawEntries()));
+        "fundamentum/night_events").synced().onLoad(t -> load(t.rawEntries()));
 
     private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
     /** As for moons: a listener that throws is logged against its mod, the others still run, it goes after three. */
