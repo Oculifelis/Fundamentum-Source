@@ -1,4 +1,5 @@
 {
+  "entity.fundamentum.physics_ball": "Ball",
   "attribute.name.fundamentum.crit_chance": "Critical Chance",
   "attribute.name.fundamentum.crit_damage": "Critical Damage",
   "attribute.name.fundamentum.ranged_damage": "Ranged Damage",
