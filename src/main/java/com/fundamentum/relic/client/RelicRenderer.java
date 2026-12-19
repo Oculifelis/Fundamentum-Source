@@ -88,6 +88,8 @@ public class RelicRenderer implements BlockEntityRenderer<RelicBlockEntity, Reli
     /** Each figure's model extents at scale 1, read the first time it is drawn. */
     private static final Map<String, float[]> BOUNDS = new HashMap<>();
     private static @Nullable Level standInLevel;
+    /** Stand-in ids count down from here, clear of the world's (positive) and vanilla's spawner display (-1). */
+    private static int nextStandInId = -1000;
     /** The latest renderer made (they are made anew on every reload); the relic items draw through it. */
     static @Nullable RelicRenderer current;
     /** Each relic's extents as an item draws it (blocks, at the rest angle, no bob), by relic. */
@@ -152,6 +154,8 @@ public class RelicRenderer implements BlockEntityRenderer<RelicBlockEntity, Reli
             try {
                 e = type == null ? null : type.create(level, EntitySpawnReason.LOAD);
                 if (e != null) {
+                    // an entity gets its id only when added to a world; its renderer reads it (held items), so a stand-in takes its own
+                    e.setId(nextStandInId--);
                     RelicClient.pose(e, phase);
                 }
             } catch (RuntimeException ex) {
@@ -329,6 +333,12 @@ public class RelicRenderer implements BlockEntityRenderer<RelicBlockEntity, Reli
         if (g != null) {
             nodes.submitModelPart(model, pose, RenderTypes.eyes(g), light, OverlayTexture.NO_OVERLAY, null);
         }
+    }
+
+    /** Whether the stand-in for {@code entity} in {@code phase} was made and drawn without failing (for the client relic test). */
+    static boolean drawn(String entity, int phase) {
+        String key = entity + "#" + phase;
+        return STAND_INS.containsKey(key) && !FAILED.contains(key);
     }
 
     /** The likeness's extents as its renderer draws it at scale 1 (blocks; min x, y, z, max x, y, z). */

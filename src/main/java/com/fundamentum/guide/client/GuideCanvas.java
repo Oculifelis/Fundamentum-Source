@@ -144,6 +144,9 @@ public final class GuideCanvas extends AbstractWidget {
         hoverAt = System.currentTimeMillis();
     }
 
+    /** Preview mobs' ids count down from here, clear of the world's (positive) and the relic stand-ins'. */
+    private static int nextPreviewId = -500000;
+
     static LivingEntity entity(FId id) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return null;
@@ -157,6 +160,8 @@ public final class GuideCanvas extends AbstractWidget {
         try {
             Entity e = type.create(mc.level, EntitySpawnReason.LOAD);
             if (e instanceof LivingEntity living) {
+                // never added to the world, so it has no id; its renderer reads one (held items)
+                living.setId(nextPreviewId--);
                 ENTITIES.put(id, living);
                 return living;
             }

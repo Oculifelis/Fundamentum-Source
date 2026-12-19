@@ -688,7 +688,7 @@ publishing {
         }
     }
     repositories {
-        maven { url = project.findProperty('fundamentum_publish_repo') ?: 'repo' }
+        maven { url = project.findProperty('fundamentum_publish_repo') ?: uri(providers.gradleProperty('fundamentum_repo').getOrElse('repo')) }
     }
 }
 
@@ -761,6 +761,17 @@ if (project.hasProperty('emissivetest')) {
             var toml = file('build/generated/sources/modMetadata/META-INF/neoforge.mods.toml')
             toml.text = toml.text + '\n[[mixins]]\nconfig="fundamentum-emissivetest.mixins.json"\n'
         }
+    }
+}
+
+// gradlew runClient -Prelicdrawtest, through the hidden test kit (_toolkit/hiddentest-<mc>/run_hidden_client.sh, which keeps the
+// client muted, unfocused and off screen): relic/client/RelicDrawTest draws the relics and guide previews of living mobs
+// once the kit's world is open and writes RELICDRAWTEST PASS or FAIL to the log and run/relicdrawtest-result.txt.
+// Test runs only: never build a jar with -Prelicdrawtest.
+if (project.hasProperty('relicdrawtest')) {
+    sourceSets.main.java.srcDir 'src/relicdrawtest/java'
+    neoForge.runs.named('client').configure {
+        systemProperty 'fundamentum.nofocus', 'true'
     }
 }
 
