@@ -722,7 +722,7 @@ publishing {
     }
     repositories {
         // -Pfundamentum_publish_repo=<dir> publishes elsewhere (a worktree's own repo/)
-        maven { url = project.findProperty('fundamentum_publish_repo') ?: 'repo' }
+        maven { url = project.findProperty('fundamentum_publish_repo') ?: uri(providers.gradleProperty('fundamentum_repo').getOrElse('repo')) }
     }
 }
 
