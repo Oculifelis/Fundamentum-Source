@@ -7,6 +7,7 @@
 #include <minecraft:fog.glsl>
 #include <minecraft:dynamictransforms.glsl>
 #include <minecraft:globals.glsl>
+#include <minecraft:oit.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -15,7 +16,9 @@ layout(location = 1) in float cylindricalVertexDistance;
 layout(location = 2) in vec4 vertexColor;
 layout(location = 6) in vec2 texCoord0;
 
+#ifndef OIT_ALPHA_ONLY
 layout(location = 0) out vec4 fragColor;
+#endif
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -89,5 +92,22 @@ void main() {
     }
 #endif
 
-    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+    // 26.3: with Improved Transparency a blended cord is drawn three times: its depth range, how much it hides, its colour.
+    // Those targets keep values over 1, which the screen would have cut off.
+#ifdef OIT
+    color = clamp(color, 0.0, 1.0);
+#endif
+#ifdef OIT_ADDITIVE
+    color.a = min(0.99, color.a);
+#endif
+#ifdef OIT_ALPHA_ONLY
+    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+#else
+    vec4 fogColor = FogColor;
+#ifdef OIT_ACCUMULATE
+    color = sampleColorForAccumulation(color);
+    fogColor.rgb *= color.a;
+#endif
+    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
+#endif
 }

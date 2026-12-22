@@ -281,7 +281,7 @@ public final class PartySync {
     private static void tick(MinecraftServer server) {
         long now = server.getTickCount();
         if (now % 5 != 0 || ON.isEmpty()) return;
-        if (!PartyConfig.enabled.get()) {
+        if (!com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.PARTIES)) {
             VIEWERS.clear();
             return;
         }

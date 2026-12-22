@@ -117,11 +117,15 @@ public final class BiomeSlices {
     private static Map<Identifier, JsonObject> read(ResourceManager manager, String path) {
         FileToIdConverter lister = FileToIdConverter.json(path);
         Map<Identifier, JsonObject> files = new TreeMap<>();
-        for (Map.Entry<Identifier, Resource> entry : new TreeMap<>(lister.listMatchingResources(manager)).entrySet()) {
+        for (Map.Entry<Identifier, List<Resource>> entry : new TreeMap<>(lister.listMatchingResourceStacks(manager)).entrySet()) {
             Identifier id = lister.fileToId(entry.getKey());
-            try (Reader reader = entry.getValue().openAsReader()) {
-                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                if (com.fundamentum.data.ModGates.passes(json)) files.put(id, json);
+            try {
+                JsonObject json = com.fundamentum.data.ModGates.top(entry.getValue(), copy -> {
+                    try (Reader reader = copy.openAsReader()) {
+                        return JsonParser.parseReader(reader).getAsJsonObject();
+                    }
+                });
+                if (json != null) files.put(id, json);
             } catch (Exception e) {
                 LOG.warn("Biome slices: {} could not be read ({}), skipped", id, e.toString());
             }
@@ -341,26 +345,30 @@ public final class BiomeSlices {
         Map<String, List<MaterialRule>> rules = new TreeMap<>();
         for (Map.Entry<Identifier, JsonObject> file : files.entrySet()) {
             Identifier id = file.getKey();
-            JsonObject json = file.getValue();
-            String dimension = json.has("dimension") ? json.get("dimension").getAsString() : SliceSpec.OVERWORLD;
-            String missing = null;
-            if (json.has("requires")) {
-                for (var r : json.getAsJsonArray("requires")) if (!ModList.get().isLoaded(r.getAsString())) missing = r.getAsString();
+            try {
+                JsonObject json = file.getValue();
+                String dimension = json.has("dimension") ? json.get("dimension").getAsString() : SliceSpec.OVERWORLD;
+                String missing = null;
+                for (String mod : com.fundamentum.data.ModGates.ids(json.get("requires"))) if (!ModList.get().isLoaded(mod)) missing = mod;
+                if (missing != null) {
+                    SURFACE.add(id + ": skipped, needs mod " + missing);
+                    continue;
+                }
+                String field = json.has("material_rule") ? "material_rule" : "rule";
+                var result = MaterialRule.CODEC.parse(ops, "rule".equals(field) && json.has(field) ? upgradeStates(json.get(field)) : json.get(field));
+                if (!json.has(field) || result.error().isPresent() || result.result().isEmpty()) {
+                    String why = json.has(field) ? result.error().map(e -> e.message()).orElse("no rule") : "no \"rule\" or \"material_rule\"";
+                    LOG.warn("Biome slices: surface rule {} is not valid ({}), skipped", id, why);
+                    SURFACE.add(id + ": invalid, " + why);
+                    continue;
+                }
+                rules.computeIfAbsent(dimension, k -> new ArrayList<>()).add(result.result().get());
+                SURFACE.add(id + ": " + dimension + ("material_rule".equals(field) ? " (material rule)" : ""));
+            } catch (RuntimeException broken) {
+                // one broken file must not cost every other mod its ground
+                LOG.warn("Biome slices: surface rule {} could not be read ({}), skipped", id, broken.toString());
+                SURFACE.add(id + ": invalid, " + broken);
             }
-            if (missing != null) {
-                SURFACE.add(id + ": skipped, needs mod " + missing);
-                continue;
-            }
-            String field = json.has("material_rule") ? "material_rule" : "rule";
-            var result = MaterialRule.CODEC.parse(ops, "rule".equals(field) && json.has(field) ? upgradeStates(json.get(field)) : json.get(field));
-            if (!json.has(field) || result.error().isPresent() || result.result().isEmpty()) {
-                String why = json.has(field) ? result.error().map(e -> e.message()).orElse("no rule") : "no \"rule\" or \"material_rule\"";
-                LOG.warn("Biome slices: surface rule {} is not valid ({}), skipped", id, why);
-                SURFACE.add(id + ": invalid, " + why);
-                continue;
-            }
-            rules.computeIfAbsent(dimension, k -> new ArrayList<>()).add(result.result().get());
-            SURFACE.add(id + ": " + dimension + ("material_rule".equals(field) ? " (material rule)" : ""));
         }
         for (Map.Entry<String, List<MaterialRule>> dim : rules.entrySet()) {
             String dimension = dim.getKey();

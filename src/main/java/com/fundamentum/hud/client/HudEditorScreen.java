@@ -59,7 +59,7 @@ public final class HudEditorScreen extends Screen {
     /** Every layer the editor can show, in draw order. */
     static List<Identifier> elements() {
         List<Identifier> out = new ArrayList<>();
-        for (Identifier id : HudLayers.ordered()) if (HudLayerRenderer.isElement(id)) out.add(id);
+        for (Identifier id : HudLayers.ordered()) if (HudLayerRenderer.isElement(id) && HudLayers.available(id)) out.add(id);
         return out;
     }
 

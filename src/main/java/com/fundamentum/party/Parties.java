@@ -27,7 +27,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /**
- * Player parties: formed with {@code /party}, saved with the world, shown by the party tracker. A party has a leader
+ * Player parties. Off until a mod calls {@code Systems.use(Systems.PARTIES)} or a player switches them on (see
+ * {@link com.fundamentum.system.Systems}). Formed with {@code /party}, saved with the world, shown by the party tracker. A party has a leader
  * and up to {@code max_party_size} members in join order. Players without a party fall back to their scoreboard team
  * (through {@link Unlocks#team}) when {@code use_teams} is on. Invites live in memory and run out after
  * {@code invite_seconds}.
@@ -85,10 +86,16 @@ public final class Parties {
             return p != null && Conditions.inRange(size(p), j);
         });
         Readouts.register(PARTY_SIZE, q -> q.entity() instanceof ServerPlayer p ? Readouts.Reading.of(size(p)) : null);
+        FLife.serverStarted(Parties::worldLoaded);
         FLife.serverTick(Parties::expireInvites);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) PartySync.loggedOut(p);
         });
+    }
+
+    /** A world with saved parties keeps parties on. */
+    public static void worldLoaded(MinecraftServer server) {
+        if (!DATA.get(server).isEmpty()) com.fundamentum.system.Systems.useInWorld(com.fundamentum.system.Systems.PARTIES);
     }
 
     public static int version() {
@@ -160,6 +167,8 @@ public final class Parties {
 
     public static @Nullable String invite(ServerPlayer from, ServerPlayer to) {
         if (!PartyConfig.enabled.get()) return "party.fundamentum.off";
+        // a mod or function that forms parties itself has them in use
+        com.fundamentum.system.Systems.useInWorld(com.fundamentum.system.Systems.PARTIES);
         if (from.getUUID().equals(to.getUUID())) return "party.fundamentum.self";
         MinecraftServer server = serverOf(from);
         Party mine = partyOf(server, from.getUUID());

@@ -36,7 +36,7 @@ final class QuestCommand {
 
     static void init() {
         FCommands.listen(d -> {
-            d.register(Commands.literal("quests")
+            d.register(Commands.literal("quests").requires(FCommands.system(com.fundamentum.system.Systems.QUESTS))
                 .executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     return QuestSync.open(p, QuestSync.JOURNAL, null) ? 1 : journal(c, p);
@@ -45,13 +45,13 @@ final class QuestCommand {
                 .then(Commands.literal("abandon").then(Commands.argument("quest", FCommands.id()).suggests(MINE)
                     .executes(QuestCommand::abandon))));
             d.register(Commands.literal("fundamentum").requires(FCommands.op())
-                .then(Commands.literal("quest")
+                .then(Commands.literal("quest").requires(FCommands.system(com.fundamentum.system.Systems.QUESTS))
                     .then(Commands.literal("list").executes(QuestCommand::list))
                     .then(Commands.literal("info").then(Commands.argument("player", EntityArgument.player())
                         .executes(c -> journal(c, EntityArgument.getPlayer(c, "player")))))
                     .then(op("give")).then(op("complete")).then(op("fail")).then(op("reset"))));
             d.register(Commands.literal("fundamentum").requires(FCommands.op())
-                .then(Commands.literal("npc")
+                .then(Commands.literal("npc").requires(FCommands.system(com.fundamentum.system.Systems.QUESTS))
                     .then(Commands.literal("list").executes(QuestCommand::npcs))
                     .then(Commands.literal("spawn").then(Commands.argument("npc", FCommands.id()).suggests(NPCS)
                         .executes(QuestCommand::spawnNpc)))));

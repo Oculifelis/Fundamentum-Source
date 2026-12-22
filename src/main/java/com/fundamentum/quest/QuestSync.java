@@ -60,6 +60,7 @@ public final class QuestSync {
     }
 
     private static void act(ServerPlayer p, Action m) {
+        if (!com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.QUESTS)) return;
         FId quest = m.quest().isEmpty() ? null : FId.tryOf(m.quest());
         switch (m.kind()) {
             case "hello" -> {

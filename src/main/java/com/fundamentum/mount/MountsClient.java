@@ -17,6 +17,12 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
 public final class MountsClient {
     private static int abilityHeld;
+    private static boolean ridden;
+
+    /** Whether the player rode a {@link RiderActions} mob since the game started, from the mount slot or not. */
+    public static boolean ridden() {
+        return ridden;
+    }
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -27,6 +33,7 @@ public final class MountsClient {
             }
         }
         boolean riding = mc.player != null && mc.player.getVehicle() instanceof RiderActions;
+        if (riding) ridden = true;
         if (riding && Keys.MOUNT_ABILITY.isDown()) {
             abilityHeld++;
         } else {

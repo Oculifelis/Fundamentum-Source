@@ -8,6 +8,7 @@
 #endif
 #include <minecraft:fog.glsl>
 #include <minecraft:dynamictransforms.glsl>
+#include <minecraft:oit.glsl>
 
 uniform sampler2D Sampler0;
 
@@ -23,7 +24,9 @@ layout(location = 5) in vec2 texCoord0;
 layout(location = 6) in vec2 texCoordGlint;
 #endif
 
+#ifndef OIT_ALPHA_ONLY
 layout(location = 0) out vec4 fragColor;
+#endif
 
 void main() {
     vec4 color = texture(Sampler0, texCoord0);
@@ -37,10 +40,21 @@ void main() {
 
     #ifdef GLINT
     color.a = max(color.a, GlintAlpha);
+    #endif
+
+#ifdef OIT_ALPHA_ONLY
+    executeAlphaOnlyPhase(gl_FragCoord.z, color.a);
+#else
+#ifdef GLINT
     vec4 glintColor = GlintAlpha * texture(GlintSampler, texCoordGlint);
     // Matches BlendFunction.GLINT, as core/item does
     color.rgb += glintColor.rgb * glintColor.rgb;
-    #endif
-
-    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+#endif
+    vec4 fogColor = FogColor;
+#ifdef OIT_ACCUMULATE
+    color = sampleColorForAccumulation(color);
+    fogColor.rgb *= color.a;
+#endif
+    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, fogColor);
+#endif
 }

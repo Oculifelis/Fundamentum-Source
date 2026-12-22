@@ -10,9 +10,11 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -22,6 +24,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The cord shaders behind {@link WhipCordFx} (1.22.0): one fragment shader, {@code fundamentum:core/whip_cord}, with a
@@ -35,7 +38,54 @@ import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
  */
 @EventBusSubscriber(modid = "fundamentum", value = Dist.CLIENT)
 public final class WhipShaders {
-    private static final Map<WhipCordFx, RenderPipeline> PIPELINES = new EnumMap<>(WhipCordFx.class);
+    /**
+     * One look's pipelines: the plain one, and for a blended look the set the game draws with instead while Improved
+     * Transparency is on (26.3: order-independent transparency; a blended render type without the set throws there).
+     */
+    private record Look(RenderPipeline plain, @Nullable OitPipelineSet oit) {
+        static Look of(String name, Supplier<RenderPipeline.Builder> base, ColorTargetState colour, DepthStencilState depth) {
+            RenderPipeline plain = base.get().withLocation(id("pipeline/" + name))
+                .withColorTargetState(colour).withDepthStencilState(depth).build();
+            if (colour.blendFunction().isEmpty()) {
+                return new Look(plain, null);
+            }
+            RenderPipeline.Builder staged = base.get();
+            // light is added on and hides nothing, which the transparency stages must be told
+            if (colour.blendFunction().get().equals(BlendFunction.LIGHTNING)) {
+                staged.withShaderDefine("OIT_ADDITIVE");
+            }
+            RenderPipeline.Snippet shared = staged.buildSnippet();
+            return new Look(plain, new OitPipelineSet(
+                stage(shared, RenderPipelines.OIT_DEPTH_BOUNDS_SNIPPET, "oit_depth_bounds_" + name),
+                stage(shared, RenderPipelines.OIT_TRANSMITTANCE_SNIPPET, "oit_transmittance_" + name),
+                stage(shared, RenderPipelines.OIT_ACCUMULATE_SNIPPET, "oit_accumulate_" + name)));
+        }
+
+        /** Each stage's own targets and depth test come from the game's snippet. */
+        private static RenderPipeline stage(RenderPipeline.Snippet shared, RenderPipeline.Snippet stage, String name) {
+            return RenderPipeline.builder(shared, stage).withLocation(id("pipeline/" + name)).build();
+        }
+
+        void register(RegisterRenderPipelinesEvent event) {
+            event.registerPipeline(this.plain);
+            if (this.oit != null) {
+                event.registerPipeline(this.oit.depthBoundsPipeline());
+                event.registerPipeline(this.oit.transmittancePipeline());
+                event.registerPipeline(this.oit.accumulatePipeline());
+            }
+        }
+    }
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath("fundamentum", path);
+    }
+
+    // 26.x: a pipeline has no depth test or (26.3) colour target unless it names one, and the test runs the version's own
+    // way (reversed from 26.2), so both depth states come from DepthStencilState.DEFAULT
+    private static final DepthStencilState NO_WRITE = new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false);
+    private static final ColorTargetState LIGHT = new ColorTargetState(BlendFunction.LIGHTNING);
+    private static final ColorTargetState BLENDED = new ColorTargetState(BlendFunction.TRANSLUCENT);
+    private static final Map<WhipCordFx, Look> PIPELINES = new EnumMap<>(WhipCordFx.class);
     private static final Map<WhipCordFx, Map<Identifier, RenderType>> TYPES = new EnumMap<>(WhipCordFx.class);
 
     static {
@@ -45,80 +95,60 @@ public final class WhipShaders {
             }
             boolean add = fx == WhipCordFx.ENERGY || fx == WhipCordFx.LIGHTNING || fx == WhipCordFx.FIRE;
             boolean opaque = fx == WhipCordFx.GLOW;
-            RenderPipeline.Builder b = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath("fundamentum", "pipeline/whip_cord_" + fx.name().toLowerCase(java.util.Locale.ROOT)))
-                .withVertexShader("core/entity")
-                .withFragmentShader(Identifier.fromNamespaceAndPath("fundamentum", "core/whip_cord"))
-                .withShaderDefine("EMISSIVE")
-                .withShaderDefine("NO_OVERLAY")
-                .withShaderDefine("NO_CARDINAL_LIGHTING")
-                .withShaderDefine("FX_" + fx.name())
-                .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-                .withCull(false)
-                .withVertexBinding(0, DefaultVertexFormat.ENTITY).withPrimitiveTopology(PrimitiveTopology.QUADS);
-            // 26.3: a pipeline has no colour target unless it names one
-            b.withColorTargetState(ColorTargetState.DEFAULT);
-            // 26.x: a pipeline has no depth test unless it names one, and the test runs the version's own way (reversed
-            // from 26.2), so both come from DepthStencilState.DEFAULT
-            if (!opaque) {
-                b.withColorTargetState(new ColorTargetState(add ? BlendFunction.LIGHTNING : BlendFunction.TRANSLUCENT))
-                    .withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false));
-            } else {
-                b.withDepthStencilState(DepthStencilState.DEFAULT);
-            }
-            PIPELINES.put(fx, b.build());
+            PIPELINES.put(fx, Look.of("whip_cord_" + fx.name().toLowerCase(java.util.Locale.ROOT),
+                () -> RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+                    .withVertexShader("core/entity")
+                    .withFragmentShader(id("core/whip_cord"))
+                    .withShaderDefine("EMISSIVE")
+                    .withShaderDefine("NO_OVERLAY")
+                    .withShaderDefine("NO_CARDINAL_LIGHTING")
+                    .withShaderDefine("FX_" + fx.name())
+                    .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                    .withCull(false)
+                    .withVertexBinding(0, DefaultVertexFormat.ENTITY).withPrimitiveTopology(PrimitiveTopology.QUADS),
+                opaque ? ColorTargetState.DEFAULT : add ? LIGHT : BLENDED, opaque ? DepthStencilState.DEFAULT : NO_WRITE));
             TYPES.put(fx, new ConcurrentHashMap<>());
         }
     }
 
     /** Unlit vanilla entity shading: no lightmap, no directional shade (1.22.2). */
-    private static RenderPipeline.Builder unlit(String name) {
+    private static RenderPipeline.Builder unlit() {
         return RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath("fundamentum", "pipeline/" + name))
             .withVertexShader("core/entity")
             .withFragmentShader("core/entity")
             .withShaderDefine("EMISSIVE")
             .withShaderDefine("NO_OVERLAY")
             .withShaderDefine("NO_CARDINAL_LIGHTING")
             .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-            .withVertexBinding(0, DefaultVertexFormat.ENTITY).withPrimitiveTopology(PrimitiveTopology.QUADS)
-            .withColorTargetState(ColorTargetState.DEFAULT)
-            // 26.x: a pipeline has no depth test unless it names one, and glowing faces showed through walls
-            .withDepthStencilState(DepthStencilState.DEFAULT);
+            .withVertexBinding(0, DefaultVertexFormat.ENTITY).withPrimitiveTopology(PrimitiveTopology.QUADS);
     }
 
     /**
      * Unlit item faces with the enchantment glint (26.3), which draws in the item's own pass: {@code fundamentum:core/item_unlit},
      * core/item without the lightmap or the directional shade.
      */
-    private static RenderPipeline unlitGlint(String name, boolean special, boolean translucent) {
-        return RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET, special ? RenderPipelines.GLINT_SPECIAL_SNIPPET : RenderPipelines.GLINT_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath("fundamentum", "pipeline/" + name))
-            .withVertexShader(Identifier.fromNamespaceAndPath("fundamentum", "core/item_unlit"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("fundamentum", "core/item_unlit"))
+    private static Look unlitGlint(String name, boolean special, boolean translucent) {
+        return Look.of(name, () -> RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET,
+                special ? RenderPipelines.GLINT_SPECIAL_SNIPPET : RenderPipelines.GLINT_SNIPPET)
+            .withVertexShader(id("core/item_unlit"))
+            .withFragmentShader(id("core/item_unlit"))
             .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
             .withVertexBinding(0, special ? DefaultVertexFormat.ENTITY_GLINT_SPECIAL : DefaultVertexFormat.ENTITY)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
-            .withShaderDefine("ALPHA_CUTOUT", translucent ? 0.01F : 0.1F)
-            .withColorTargetState(translucent ? new ColorTargetState(BlendFunction.TRANSLUCENT) : ColorTargetState.DEFAULT)
-            .withDepthStencilState(DepthStencilState.DEFAULT)
-            .build();
+            .withShaderDefine("ALPHA_CUTOUT", translucent ? 0.01F : 0.1F),
+            translucent ? BLENDED : ColorTargetState.DEFAULT, DepthStencilState.DEFAULT);
     }
 
     /** Additive, no depth write, both faces: the halo round glowing cords and parts, and {@link #additive} lines. */
-    private static final RenderPipeline HALO = unlit("whip_halo").withCull(false)
-        .withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
-        .withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false)).build();
+    private static final Look HALO = Look.of("whip_halo", () -> unlit().withCull(false), LIGHT, NO_WRITE);
     /** Opaque cutout, unlit: an item model face with light_emission 15, a style's glowing 3D part. */
-    private static final RenderPipeline UNLIT_CUTOUT = unlit("unlit_cutout").withShaderDefine("ALPHA_CUTOUT", 0.1F).build();
-    private static final RenderPipeline UNLIT_TRANSLUCENT = unlit("unlit_translucent").withShaderDefine("ALPHA_CUTOUT", 0.01F)
-        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
-    private static final RenderPipeline UNLIT_CUTOUT_GLINT = unlitGlint("unlit_cutout_glint", false, false);
-    private static final RenderPipeline UNLIT_CUTOUT_GLINT_SPECIAL = unlitGlint("unlit_cutout_glint_special", true, false);
-    private static final RenderPipeline UNLIT_TRANSLUCENT_GLINT = unlitGlint("unlit_translucent_glint", false, true);
-    private static final RenderPipeline UNLIT_TRANSLUCENT_GLINT_SPECIAL = unlitGlint("unlit_translucent_glint_special", true, true);
-    private static final RenderPipeline[] UNLIT_GLINT_PIPELINES = {UNLIT_CUTOUT_GLINT, UNLIT_CUTOUT_GLINT_SPECIAL,
-        UNLIT_TRANSLUCENT_GLINT, UNLIT_TRANSLUCENT_GLINT_SPECIAL};
+    private static final Look UNLIT_CUTOUT = Look.of("unlit_cutout", () -> unlit().withShaderDefine("ALPHA_CUTOUT", 0.1F),
+        ColorTargetState.DEFAULT, DepthStencilState.DEFAULT);
+    private static final Look UNLIT_TRANSLUCENT = Look.of("unlit_translucent", () -> unlit().withShaderDefine("ALPHA_CUTOUT", 0.01F),
+        BLENDED, DepthStencilState.DEFAULT);
+    private static final Look[] UNLIT_GLINT_PIPELINES = {unlitGlint("unlit_cutout_glint", false, false),
+        unlitGlint("unlit_cutout_glint_special", true, false), unlitGlint("unlit_translucent_glint", false, true),
+        unlitGlint("unlit_translucent_glint_special", true, true)};
     @SuppressWarnings("unchecked")
     private static final Map<Identifier, RenderType>[] UNLIT_GLINT = new Map[] {new ConcurrentHashMap<>(), new ConcurrentHashMap<>(),
         new ConcurrentHashMap<>(), new ConcurrentHashMap<>()};
@@ -129,18 +159,19 @@ public final class WhipShaders {
         textured(HALO, HALO_TEXTURE).sortOnUpload().createRenderSetup());
 
     /** A setup on {@code pipeline} with {@code texture}, binding the overlay and lightmap too (shader packs sample them). */
-    private static RenderSetup.RenderSetupBuilder textured(RenderPipeline pipeline, Identifier texture) {
-        return RenderSetup.builder(pipeline).withTexture("Sampler0", texture).useOverlay().useLightmap();
+    private static RenderSetup.RenderSetupBuilder textured(Look look, Identifier texture) {
+        RenderSetup.RenderSetupBuilder setup = RenderSetup.builder(look.plain).withTexture("Sampler0", texture).useOverlay().useLightmap();
+        return look.oit == null ? setup : setup.setOitPipelines(look.oit);
     }
 
     @SubscribeEvent
     public static void pipelines(RegisterRenderPipelinesEvent event) {
-        PIPELINES.values().forEach(event::registerPipeline);
-        event.registerPipeline(HALO);
-        event.registerPipeline(UNLIT_CUTOUT);
-        event.registerPipeline(UNLIT_TRANSLUCENT);
-        for (RenderPipeline pipeline : UNLIT_GLINT_PIPELINES) {
-            event.registerPipeline(pipeline);
+        PIPELINES.values().forEach(look -> look.register(event));
+        HALO.register(event);
+        UNLIT_CUTOUT.register(event);
+        UNLIT_TRANSLUCENT.register(event);
+        for (Look look : UNLIT_GLINT_PIPELINES) {
+            look.register(event);
         }
         // Shader packs (1.25.4). Glow and light (energy, fire, lightning, the glow cord, the halo, glowing item faces and
         // parts) through the pack's emissive program, the one vanilla's glowing eyes and entityTranslucentEmissive use
@@ -149,18 +180,18 @@ public final class WhipShaders {
         // wind are not light: they stay translucent entities, blended. Pure light casts no shadow; glowing item faces
         // and parts cast one like the rest of the item. (Iris's beacon and lightning programs take other vertex formats,
         // so these entity-format pipelines cannot use them.)
-        PIPELINES.forEach((fx, pipeline) -> {
+        PIPELINES.forEach((fx, look) -> {
             switch (fx) {
-                case WATER, WIND -> Emissive.assign(pipeline, "ENTITIES_TRANSLUCENT", null);
-                case GLOW -> Emissive.glow(pipeline, true);
-                default -> Emissive.glow(pipeline, false);
+                case WATER, WIND -> Emissive.assign(look.plain, "ENTITIES_TRANSLUCENT", null);
+                case GLOW -> Emissive.glow(look.plain, true);
+                default -> Emissive.glow(look.plain, false);
             }
         });
-        Emissive.glow(HALO, false);
-        Emissive.glow(UNLIT_CUTOUT, true);
-        Emissive.glow(UNLIT_TRANSLUCENT, true);
-        for (RenderPipeline pipeline : UNLIT_GLINT_PIPELINES) {
-            Emissive.glow(pipeline, true);
+        Emissive.glow(HALO.plain, false);
+        Emissive.glow(UNLIT_CUTOUT.plain, true);
+        Emissive.glow(UNLIT_TRANSLUCENT.plain, true);
+        for (Look look : UNLIT_GLINT_PIPELINES) {
+            Emissive.glow(look.plain, true);
         }
     }
 
@@ -173,9 +204,9 @@ public final class WhipShaders {
         if (fx == WhipCordFx.NONE) {
             return RenderTypes.entityCutout(texture);
         }
-        RenderPipeline pipeline = PIPELINES.get(fx);
+        Look look = PIPELINES.get(fx);
         return TYPES.get(fx).computeIfAbsent(texture, t -> RenderType.create("fundamentum_whip_cord",
-            textured(pipeline, t).sortOnUpload().createRenderSetup()));
+            textured(look, t).sortOnUpload().createRenderSetup()));
     }
 
     /**

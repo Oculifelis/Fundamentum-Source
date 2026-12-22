@@ -107,7 +107,7 @@ public final class PhysicsBalls {
         return RESOLVED.computeIfAbsent(id, k -> {
             BallDef base = REGISTERED.getOrDefault(k, BallDef.DEFAULT);
             JsonObject data = BALLS.raw(k);
-            return data == null ? base : base.withJson(data);
+            return data == null ? base : com.fundamentum.data.Limits.reading("ball " + k, () -> base.withJson(data));
         });
     }
 
@@ -297,10 +297,10 @@ public final class PhysicsBalls {
                 } else {
                     continue;
                 }
-                double radius = o.has("radius") ? o.get("radius").getAsDouble() : 1;
-                double offset = o.has("offset") ? o.get("offset").getAsDouble() : 0;
-                double rim = o.has("rim") ? Math.max(0, o.get("rim").getAsDouble()) : 0;
-                double depth = o.has("depth") ? Math.max(0, o.get("depth").getAsDouble()) : rim;
+                double radius = goalSize(e.getKey(), o, "radius", 1);
+                double offset = goalSize(e.getKey(), o, "offset", 0);
+                double rim = Math.max(0, goalSize(e.getKey(), o, "rim", 0));
+                double depth = Math.max(0, goalSize(e.getKey(), o, "depth", rim));
                 int direction = BallGoal.Ring.direction(o.has("direction") ? o.get("direction").getAsString() : "both");
                 List<String> balls = new ArrayList<>();
                 if (o.has("balls") && o.get("balls").isJsonArray()) {
@@ -308,7 +308,9 @@ public final class PhysicsBalls {
                 }
                 out.add(new GoalBlock(e.getKey().toString(), block, tag, radius,
                     o.has("axis") ? o.get("axis").getAsString() : "auto", offset, rim, depth, direction, List.copyOf(balls)));
-                reach = Math.max(reach, Math.max(radius + rim, depth / 2) + Math.abs(offset));
+                double span = Math.max(radius + rim, depth / 2) + Math.abs(offset);
+                reach = Math.max(reach, com.fundamentum.data.Limits.reading("ball goal block " + e.getKey(),
+                    () -> com.fundamentum.data.Limits.most("radius + rim + offset", span, 32)));
                 rims |= rim > 0;
             } catch (RuntimeException ignored) {
                 // a broken entry is skipped
@@ -317,6 +319,13 @@ public final class PhysicsBalls {
         goalBlocks = List.copyOf(out);
         goalBlockReach = reach;
         goalBlockRims = rims;
+    }
+
+    /** A goal block's size in blocks, at most 32: a moving ball looks through every block that far around it. */
+    private static double goalSize(Identifier id, JsonObject o, String field, double fallback) {
+        if (!o.has(field)) return fallback;
+        double v = o.get(field).getAsDouble();
+        return Math.max(-32, com.fundamentum.data.Limits.reading("ball goal block " + id, () -> com.fundamentum.data.Limits.most(field, v, 32)));
     }
 
     // ---- events
