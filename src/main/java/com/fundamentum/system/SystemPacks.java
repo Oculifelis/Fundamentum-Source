@@ -1,7 +1,9 @@
 package com.fundamentum.system;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -77,10 +79,46 @@ public final class SystemPacks {
         return out;
     }
 
+    private static volatile Set<String> kinds;
+
+    /** The kinds of Fundamentum data ({@code data/<any>/fundamentum/<kind>/}) the dependents' jars ship and that load with
+     * the installed mods; read once. */
+    private static Set<String> kinds() {
+        Set<String> k = kinds;
+        if (k != null) return k;
+        List<String> deps = dependents();
+        Set<String> out = new HashSet<>();
+        for (IModFileInfo f : ModList.get().getModFiles()) {
+            if (f.getMods().stream().noneMatch(m -> deps.contains(m.getModId()))) continue;
+            try {
+                f.getFile().getContents().visitContent("data", (path, resource) -> {
+                    String[] parts = path.split("/");
+                    int ours = parts[0].equals("data") ? 2 : 1;
+                    if (parts.length > ours + 2 && parts[ours].equals("fundamentum") && path.endsWith(".json")
+                        && !out.contains(parts[ours + 1]) && loads(resource)) out.add(parts[ours + 1]);
+                });
+            } catch (RuntimeException ignored) {
+                // an unreadable jar calls on nothing
+            }
+        }
+        kinds = k = Set.copyOf(out);
+        return k;
+    }
+
+    /** Whether a file passes its mod gate, so one shipped only for a missing mod calls on nothing. */
+    private static boolean loads(net.neoforged.fml.jarcontents.JarResource file) {
+        try (java.io.Reader reader = file.bufferedReader()) {
+            return com.fundamentum.data.ModGates.passes(com.google.gson.JsonParser.parseReader(reader));
+        } catch (java.io.IOException | RuntimeException ignored) {
+            return false;   // a broken file loads nothing
+        }
+    }
+
     /** Whether a dependent's jar has this file; {@code <modid>} in the path stands for each of the jar's mod ids. */
     static boolean shipped(String path) {
         List<String> deps = dependents();
         if (deps.isEmpty()) return false;
+        if (path.startsWith(Systems.ANY)) return kinds().contains(path.substring(Systems.ANY.length(), path.length() - 1));
         for (IModFileInfo f : ModList.get().getModFiles()) {
             for (IModInfo mod : f.getMods()) {
                 if (!deps.contains(mod.getModId())) continue;

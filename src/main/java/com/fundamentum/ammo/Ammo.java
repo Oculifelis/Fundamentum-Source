@@ -189,12 +189,7 @@ public final class Ammo {
         if (FEvents.post(new Events.AmmoDrawn(shooter, weapon, found.stack()))) {
             return 0;
         }
-        int take = 0;
-        for (int i = 0; i < event.getAmount(); i++) {
-            if (event.getConservationChance() <= 0 || shooter.getRandom().nextDouble() >= event.getConservationChance()) {
-                take++;
-            }
-        }
+        int take = com.fundamentum.attribute.Rolls.left(event.getAmount(), event.getConservationChance(), () -> shooter.getRandom().nextDouble());
         return take <= 0 ? 0 : take(shooter, found, take);
     }
 

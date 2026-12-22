@@ -76,7 +76,7 @@ public final class PartyClient {
             connection = conn;
         }
         boolean want = HudLayers.enabled(PartyHud.LAYER) && !PartyHud.hidden();
-        if (sent == null || sent != want) {
+        if (sent == null ? want : sent != want) {
             sent = want;
             try {
                 FNet.toServer(new PartySync.HudOn(want));

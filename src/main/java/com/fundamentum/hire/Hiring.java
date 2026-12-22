@@ -4,6 +4,7 @@ import com.fundamentum.condition.Conditions;
 import com.fundamentum.config.ConfigValue;
 import com.fundamentum.config.FConfig;
 import com.fundamentum.data.DataTable;
+import com.fundamentum.data.Limits;
 import com.fundamentum.event.FEvents;
 import com.fundamentum.faction.FactionDef;
 import com.fundamentum.faction.Factions;
@@ -63,6 +64,9 @@ public final class Hiring {
     public static final String AGGRESSIVE = "aggressive";
     public static final String DEFENSIVE = "defensive";
     public static final String PASSIVE = "passive";
+
+    /** The most mobs one unit line of an offer can bring, the same as the highest per-player limit. */
+    private static final int MAX_UNITS = 256;
 
     /** Persistent-data key on each hired mob: its contract id. */
     public static final String TAG = "fundamentum:hireling";
@@ -138,16 +142,23 @@ public final class Hiring {
     static volatile Route screen = Hiring::offersScreen;
 
     public static void registerCost(FId id, CostType type) {
+        calledOn(id);
         COSTS.put(id, type);
     }
 
     public static void registerOrder(FId id, OrderType type) {
+        calledOn(id);
         ORDERS.put(id, type);
     }
 
     /** Adds or replaces the handler that shows offers for one route id. */
     public static void registerRoute(FId id, Route route) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.HIRING);
         ROUTES.put(id, route);
+    }
+
+    private static void calledOn(FId id) {
+        if (!id.namespace().equals("fundamentum")) com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.HIRING);
     }
 
     /** Replaces the default offer display (Fundamentum's own screen, or a mod's). */
@@ -179,6 +190,8 @@ public final class Hiring {
         initialised = true;
         FConfig c = FConfig.create(FId.of("fundamentum", "hiring"));
         enabled = c.bool("enabled", true);
+        com.fundamentum.system.Systems.ownSwitch(com.fundamentum.system.Systems.HIRING, enabled, false);
+        com.fundamentum.system.Systems.content(com.fundamentum.system.Systems.HIRING, () -> !offers.isEmpty());
         maxPerPlayer = c.integer("max_hirelings_per_player", 8, 0, 256);
         hirePvp = c.bool("hire_pvp", false);
         recallUnloaded = c.bool("recall_unloaded", true);
@@ -187,7 +200,10 @@ public final class Hiring {
         FLife.jsonData(FId.of("fundamentum", "hire_factions"), "fundamentum/hire_factions", Hiring::loadFactions);
         FLife.jsonData(FId.of("fundamentum", "hire"), "fundamentum/hire", Hiring::loadOffers);
         FLife.jsonData(FId.of("fundamentum", "hire_tools"), "fundamentum/hire_tools", Hiring::loadTools);
-        FLife.serverStarted(s -> server = s);
+        FLife.serverStarted(s -> {
+            server = s;
+            if (!DATA.get(s).contracts.isEmpty()) com.fundamentum.system.Systems.useInWorld(com.fundamentum.system.Systems.HIRING);
+        });
         FLife.serverStopped(s -> {
             server = null;
             HireRuntime.clear();
@@ -251,6 +267,10 @@ public final class Hiring {
                 LOG.warn("Hire offer {} has no units; skipped", id);
                 return;
             }
+            Limits.reading("hire offer " + id, () -> {
+                for (JsonObject u : J.objects(merged.get("units"))) Limits.count(u, "count", MAX_UNITS);
+                return null;
+            });
             out.put(id, new Offer(id, faction, merged));
         });
         offers = Map.copyOf(out);
@@ -539,7 +559,9 @@ public final class Hiring {
         ServerLevel level = (ServerLevel) player.level();
         Entity anchor = recruiter != null ? recruiter : player;
         String id = "h" + st.nextId++;
-        List<Mob> units = HireRuntime.spawnUnits(o, level, block != null ? block.above() : anchor.blockPosition(), id);
+        int max = maxPerPlayer.get();
+        int spare = checked && max > 0 ? Math.max(0, max - count(player, null) - minUnits(o)) : Integer.MAX_VALUE;
+        List<Mob> units = HireRuntime.spawnUnits(o, level, block != null ? block.above() : anchor.blockPosition(), id, spare);
         if (units.isEmpty()) {
             st.nextId--;
             return refuse(player, offerId, "no units could be made");

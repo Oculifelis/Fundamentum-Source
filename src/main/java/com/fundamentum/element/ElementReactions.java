@@ -121,7 +121,7 @@ public final class ElementReactions {
     public record Fx(Optional<JsonElement> particle, int count, float spread, float speed, Optional<Identifier> sound, float volume, float pitch) {
         static final Codec<Fx> CODEC = RecordCodecBuilder.create(i -> i.group(
             ExtraCodecs.JSON.optionalFieldOf("particle").forGetter(Fx::particle),
-            Codec.INT.optionalFieldOf("count", 12).forGetter(Fx::count),
+            Codec.INT.xmap(n -> com.fundamentum.data.Limits.most("count", n, 1000), n -> n).optionalFieldOf("count", 12).forGetter(Fx::count),
             Codec.FLOAT.optionalFieldOf("spread", 0.4f).forGetter(Fx::spread),
             Codec.FLOAT.optionalFieldOf("speed", 0.02f).forGetter(Fx::speed),
             Identifier.CODEC.optionalFieldOf("sound").forGetter(Fx::sound),

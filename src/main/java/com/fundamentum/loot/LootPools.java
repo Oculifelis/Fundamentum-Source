@@ -2,6 +2,7 @@ package com.fundamentum.loot;
 
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
+import com.fundamentum.data.Limits;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
@@ -37,6 +38,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class LootPools {
     private LootPools() { }
+
+    /** The most rolls a data file can give a pool. */
+    private static final int MAX_ROLLS = 1000;
 
     /** One pool: rolls (min..max) and weighted entries. */
     public record Pool(int minRolls, int maxRolls, List<Entry> entries) {
@@ -151,7 +155,7 @@ public final class LootPools {
         int[] rolls = range(json.get("rolls"), 1);
         List<Entry> entries = new ArrayList<>();
         for (JsonElement el : json.getAsJsonArray("entries")) entries.add(entry(el.getAsJsonObject()));
-        return new Pool(rolls[0], rolls[1], List.copyOf(entries));
+        return new Pool(Limits.most("rolls", rolls[0], MAX_ROLLS), Limits.most("rolls", rolls[1], MAX_ROLLS), List.copyOf(entries));
     }
 
     static Entry entry(JsonObject o) {

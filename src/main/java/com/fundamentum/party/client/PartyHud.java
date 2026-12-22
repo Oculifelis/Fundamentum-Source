@@ -70,12 +70,13 @@ public final class PartyHud {
     static void init() {
         HudLayerRenderer.register(LAYER, 300, true, new HudLayout.Placement(HudBox.Anchor.TOP_LEFT, 4, 4),
             () -> lines().isEmpty() ? 0 : WIDTH, PartyHud::height, PartyHud::draw);
+        com.fundamentum.hud.HudLayers.gate(LAYER, () -> !hidden());
         HudLayerRenderer.below(LAYER, com.fundamentum.stat.client.StatClient.LAYER);
     }
 
-    /** True when the server switched the tracker off. */
+    /** True while parties are off on this server. */
     static boolean hidden() {
-        return !PartyConfig.enabled.get();
+        return !com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.PARTIES);
     }
 
     private static int height() {

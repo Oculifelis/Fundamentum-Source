@@ -132,6 +132,7 @@ public final class Religion {
         NeoForge.EVENT_BUS.addListener(Religion::onDeath);
         FEvents.listen(Events.MultiblockFormed.class, Religion::onFormed);
         Mana.register(new FavourSource());
+        com.fundamentum.system.Systems.content(com.fundamentum.system.Systems.RELIGION, () -> !pantheons.isEmpty() || !shrines.isEmpty() || !rituals.isEmpty() || !deities().isEmpty());
         Miracles.init();
         registerConditions();
         registerObjectives();
@@ -746,9 +747,9 @@ public final class Religion {
                 return !o.has("deity") || o.get("deity").getAsString().equals(String.valueOf(ctx));
             }
         };
-        Quests.register("pray", byDeity);
-        Quests.register("offer", byDeity);
-        Quests.register("ritual", new Quests.Objective() {
+        Quests.builtin("pray", byDeity);
+        Quests.builtin("offer", byDeity);
+        Quests.builtin("ritual", new Quests.Objective() {
             @Override
             public boolean matches(ServerPlayer player, JsonObject o, Object ctx) {
                 return !o.has("ritual") || o.get("ritual").getAsString().equals(String.valueOf(ctx));

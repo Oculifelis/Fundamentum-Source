@@ -25,6 +25,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -133,6 +136,31 @@ public final class TransferSelfTest {
         int pulled = Transfer.pullEnergy(level, A, bufA, 1000);
         check(pulled == 50 && bufA.stored() == 1000 && bufB.stored() == 450, "pullEnergy stops when the buffer is full (" + pulled + ")");
         check(Transfer.moveEnergy(bufB, ea, 10) == 0, "moving into a full store moves nothing");
+        // two sides of one block in one transaction
+        bufA.set(100);
+        energyChanges[0] = 0;
+        var up = level.getCapability(Capabilities.Energy.BLOCK, A, Direction.UP);
+        var north = level.getCapability(Capabilities.Energy.BLOCK, A, Direction.NORTH);
+        try (Transaction tx = Transaction.openRoot()) {
+            check(up.insert(50, tx) == 50 && north.insert(50, tx) == 50 && bufA.stored() == 200, "two sides fill the same buffer");
+        }
+        check(bufA.stored() == 100, "an aborted insert through two sides leaves the energy as it was (" + bufA.stored() + ")");
+        try (Transaction tx = Transaction.openRoot()) {
+            up.extract(50, tx);
+            north.extract(50, tx);
+        }
+        check(bufA.stored() == 100, "an aborted extract through two sides leaves the energy as it was (" + bufA.stored() + ")");
+        check(energyChanges[0] == 0, "aborted transfers never run the listener (" + energyChanges[0] + ")");
+        try (Transaction tx = Transaction.openRoot()) {
+            up.insert(50, tx);
+            try (Transaction inner = Transaction.open(tx)) {
+                north.insert(50, inner);
+            }
+            check(bufA.stored() == 150, "an aborted inner transfer undoes only itself (" + bufA.stored() + ")");
+            north.insert(50, tx);
+            tx.commit();
+        }
+        check(bufA.stored() == 200 && energyChanges[0] == 1, "a committed transfer through two sides runs the listener once (" + energyChanges[0] + ")");
 
         // fluids through the loader capability
         FluidStore fa = Transfer.fluids(level, A, null);
@@ -158,6 +186,14 @@ public final class TransferSelfTest {
         tankA.set(Fluids.EMPTY, 0);
         check(Transfer.moveFluid(fb, fa, 500) == 500 && tankA.fluid() == Fluids.LAVA && outB.amount() == 200,
             "moveFluid picks the first fluid that fits");
+        var tankUp = level.getCapability(Capabilities.Fluid.BLOCK, A, Direction.UP);
+        var tankNorth = level.getCapability(Capabilities.Fluid.BLOCK, A, Direction.NORTH);
+        try (Transaction tx = Transaction.openRoot()) {
+            tankUp.insert(0, FluidResource.of(Fluids.LAVA), 100, tx);
+            tankNorth.insert(0, FluidResource.of(Fluids.LAVA), 100, tx);
+            check(tankA.amount() == 700, "two sides fill the same tank (" + tankA.amount() + ")");
+        }
+        check(tankA.fluid() == Fluids.LAVA && tankA.amount() == 500, "an aborted fill through two sides leaves the tank as it was (" + tankA.amount() + ")");
         FluidTanks two = FluidTanks.of(new FluidTank(1000), new FluidTank(1000));
         check(two.insert(Fluids.WATER, 1500, true) == 1000 && two.isEmpty(), "a simulated insert into empty tanks counts one tank only");
         check(two.insert(Fluids.WATER, 1500, false) == 1000 && two.insert(Fluids.LAVA, 300, false) == 300

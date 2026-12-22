@@ -343,6 +343,7 @@ public final class FConfig {
     /** The player left the server: forget its values and the configs only it declared. */
     public static void clientDisconnected() {
         if (serverRunning) return;
+        NOTES.values().forEach(Note::clear);
         change(() -> {
             for (FConfig c : ALL.values()) {
                 for (ConfigEntry e : c.entries.values()) e.synced = null;
@@ -668,6 +669,34 @@ public final class FConfig {
 
     // ---- sync ----
 
+    /** One line of text a config sends to players next to its values. */
+    public interface Note {
+        /** What the server sends, asked each time the config is synced. */
+        String write();
+
+        /** On the client: what the server sent, or null from a server that sends none. */
+        void read(String text);
+
+        /** On the client: the player left the server. */
+        void clear();
+    }
+
+    /** The key a note travels under; versions that do not know it skip it. */
+    private static final String NOTE = "@note";
+    private static final Map<FId, Note> NOTES = new ConcurrentHashMap<>();
+
+    public static void note(FId config, Note note) {
+        NOTES.put(config, note);
+    }
+
+    /** Sends this config to every player again. */
+    public void syncToAll() {
+        MinecraftServer s = server;
+        if (s == null) return;
+        Sync msg = sync();
+        for (ServerPlayer p : s.getPlayerList().getPlayers()) FNet.toPlayer(p, msg);
+    }
+
     private static final FStreamCodec<String> TEXT = FStreamCodec.BYTES.map(b -> new String(b, StandardCharsets.UTF_8), s -> s.getBytes(StandardCharsets.UTF_8));
 
     /** Server to client: a config's declaration and the values of its {@code server} entries. */
@@ -688,11 +717,15 @@ public final class FConfig {
         for (ConfigEntry e : this.entries.values()) {
             if (e.side == Side.SERVER) values.put(e.key, Json5.write(e.toJson(e.effective())));
         }
+        Note note = NOTES.get(this.id);
+        if (note != null) values.put(NOTE, note.write());
         return new Sync(this.id, declarationJson(), values);
     }
 
     /** Takes in the server's values (client side). A config the client does not know is declared from the message. */
     public static void applySync(Sync msg) {
+        Note note = NOTES.get(msg.id());
+        if (note != null) note.read(msg.values().get(NOTE));
         change(() -> {
             FConfig c = of(msg.id());
             synchronized (c) {

@@ -68,6 +68,29 @@ public final class HudLayers {
         return Optional.ofNullable(LAYERS.get(id));
     }
 
+    private static final Map<Identifier, java.util.function.BooleanSupplier> GATES = new ConcurrentHashMap<>();
+    private static Map<Identifier, Boolean> gates = Map.of();
+
+    /** Leaves a layer out of the HUD and the HUD editor while {@code on} is false. The player's own settings are kept. */
+    public static void gate(Identifier id, java.util.function.BooleanSupplier on) {
+        GATES.put(id, on);
+    }
+
+    /** Whether the layer's system is in use (see {@link #gate}); true for a layer without a gate. */
+    public static boolean available(Identifier id) {
+        java.util.function.BooleanSupplier on = GATES.get(id);
+        return on == null || on.getAsBoolean();
+    }
+
+    /** Looks at every gate again and redoes the layout when one changed. Called on the client about once a second. */
+    public static void checkGates() {
+        Map<Identifier, Boolean> now = new java.util.HashMap<>();
+        for (Identifier id : GATES.keySet()) now.put(id, available(id));
+        if (now.equals(gates)) return;
+        gates = now;
+        HudLayout.touch();
+    }
+
     /** The order in use: a setting if there is one, else the registered order (0 for an unknown id). */
     public static int order(Identifier id) {
         Integer o = ORDER.get(id);
@@ -126,7 +149,7 @@ public final class HudLayers {
     public static List<Identifier> visible() {
         if (hideAll) return List.of();
         List<Identifier> ids = ordered();
-        ids.removeIf(id -> !enabled(id));
+        ids.removeIf(id -> !enabled(id) || !available(id));
         return ids;
     }
 

@@ -144,7 +144,7 @@ public final class FEnchantments {
                 Identifier id = Identifier.tryParse(e.id());
                 Entity at = who == null ? ctx.user : who;
                 if (id != null && BuiltInRegistries.PARTICLE_TYPE.getValue(id) instanceof SimpleParticleType particle) {
-                    spawn(ctx.level, particle, at, (int) Math.max(1, value));
+                    spawn(ctx.level, particle, at, (int) Math.max(1, Math.min(1000, value)));
                 }
             }
             default -> { }
