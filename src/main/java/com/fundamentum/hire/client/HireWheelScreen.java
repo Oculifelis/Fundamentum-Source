@@ -3,6 +3,7 @@ package com.fundamentum.hire.client;
 import com.fundamentum.client.Keys;
 import com.fundamentum.hire.HireOrderMsg;
 import com.fundamentum.port.FNet;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -87,11 +88,11 @@ public final class HireWheelScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             pick(at(event.x(), event.y()));
             return true;
         }
-        if (event.button() == 1) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
             this.onClose();
             return true;
         }

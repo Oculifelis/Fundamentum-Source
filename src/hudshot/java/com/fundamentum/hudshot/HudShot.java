@@ -12,6 +12,7 @@ import com.fundamentum.multiblock.Multiblocks;
 import com.fundamentum.multiblock.client.MultiblockProjector;
 import com.fundamentum.multiblock.client.MultiblockScene;
 import com.fundamentum.port.FId;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -288,7 +289,7 @@ public final class HudShot {
             if (w instanceof Button b && b.active && b.getMessage().getString().equals(label)) {
                 double x = b.getX() + b.getWidth() / 2.0;
                 double y = b.getY() + b.getHeight() / 2.0;
-                MouseButtonEvent e = new MouseButtonEvent(x, y, new MouseButtonInfo(0, 0));
+                MouseButtonEvent e = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
                 mc.gui.screen().mouseClicked(e, false);
                 mc.gui.screen().mouseReleased(e);
                 return true;

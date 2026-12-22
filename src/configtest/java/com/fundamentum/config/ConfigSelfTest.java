@@ -4,6 +4,7 @@ import com.fundamentum.port.FId;
 import com.fundamentum.port.FLife;
 import com.fundamentum.port.FNet;
 import com.fundamentum.port.FVanilla;
+import com.fundamentum.system.Systems;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -331,6 +332,20 @@ public final class ConfigSelfTest {
                     "a config only the server declares appears on the client with the server's values");
                 FConfig.clientDisconnected();
                 check(count.get() == 7 && !remote.integer("power").present(), "leaving the server drops its values and its configs");
+
+                // the systems a server has on, whatever this side has (this run forces them all on)
+                FConfig systems = FConfig.of("fundamentum:systems");
+                FConfig.Sync ours = systems.sync();
+                Map<String, String> theirs = new java.util.LinkedHashMap<>(ours.values());
+                theirs.put("@note", "quests,slot_hook");
+                FConfig.applySync(new FConfig.Sync(ours.id(), ours.declaration(), theirs));
+                check(Systems.on(Systems.QUESTS) && Systems.on(Systems.slot("hook")) && !Systems.on(Systems.PARTIES) && !Systems.on(Systems.HIRING),
+                    "a client has the systems its server has on, no others");
+                theirs.remove("@note");
+                FConfig.applySync(new FConfig.Sync(ours.id(), ours.declaration(), theirs));
+                check(Systems.on(Systems.PARTIES), "a server from before the list counts as having parties on");
+                FConfig.clientDisconnected();
+                check(Systems.on(Systems.HIRING), "leaving goes back to this side's own systems");
             } finally {
                 FConfig.serverRunning = true;
             }

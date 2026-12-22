@@ -1,5 +1,6 @@
 package com.fundamentum.guide.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -30,19 +31,19 @@ public final class GuideSurface extends AbstractWidget {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        return event.button() == 0 && this.layer.click(event.x(), event.y());
+        return event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.layer.click(event.x(), event.y());
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (event.button() != 0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         this.layer.drag(event.x(), event.y());
         return true;
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (event.button() != 0) return false;
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         this.layer.release(event.x(), event.y());
         return true;
     }

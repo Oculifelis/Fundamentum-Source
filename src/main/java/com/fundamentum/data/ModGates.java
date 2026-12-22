@@ -29,6 +29,48 @@ public final class ModGates {
         return reason(json, loaded) == null;
     }
 
+    /**
+     * True when the file may load. A file that loads loses both gate keys here, so readers that reject unknown fields
+     * (flails, flail presets, scythes) never see them.
+     */
+    public static boolean admit(JsonObject json) {
+        return admit(json, com.fundamentum.port.FVanilla::modLoaded);
+    }
+
+    /** {@link #admit(JsonObject)}, asking {@code loaded} whether a mod id is loaded. */
+    public static boolean admit(JsonObject json, Predicate<String> loaded) {
+        if (!passes(json, loaded)) return false;
+        if (json != null) {
+            json.remove(NEEDS);
+            json.remove(UNLESS);
+        }
+        return true;
+    }
+
+    /** Reads one pack's copy of a file. */
+    public interface Copy<T> {
+        JsonObject read(T copy) throws Exception;
+    }
+
+    /**
+     * The copy of a file to use when only one pack's counts: the highest whose gate lets it load, without its gate keys.
+     * A copy that fails its gate is passed over as if it were not there. Null when none loads.
+     *
+     * @param copies every pack's copy, lowest first
+     */
+    public static <T> JsonObject top(List<T> copies, Copy<T> reader) throws Exception {
+        return top(copies, reader, com.fundamentum.port.FVanilla::modLoaded);
+    }
+
+    /** {@link #top(List, Copy)}, asking {@code loaded} whether a mod id is loaded. */
+    public static <T> JsonObject top(List<T> copies, Copy<T> reader, Predicate<String> loaded) throws Exception {
+        for (int i = copies.size() - 1; i >= 0; i--) {
+            JsonObject json = reader.read(copies.get(i));
+            if (admit(json, loaded)) return json;
+        }
+        return null;
+    }
+
     /** Why the file is dropped ("needs mod x" or "unless mod x"), or null when it loads. */
     public static String reason(JsonElement json, Predicate<String> loaded) {
         if (json == null || !json.isJsonObject()) return null;

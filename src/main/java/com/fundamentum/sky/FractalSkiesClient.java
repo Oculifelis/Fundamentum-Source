@@ -248,6 +248,9 @@ public final class FractalSkiesClient {
     @SubscribeEvent
     public static void commands(RegisterClientCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("fundamentum_sky")
+            // only with a sky to show: another mod's or pack's, or the Psychedelic Moon switched on
+            .requires(s -> FractalSkies.all().stream().anyMatch(k -> !k.id().toString().startsWith("fundamentum:"))
+                || PsychedelicMoon.ENABLED.get())
             .then(Commands.literal("off").executes(c -> {
                 preview(null);
                 c.getSource().sendSuccess(() -> Component.translatable("commands.fundamentum.sky.off"), false);

@@ -3,6 +3,7 @@ package com.fundamentum.client;
 import com.fundamentum.sky.FractalSkiesClient;
 import com.fundamentum.whip.Whips;
 import com.fundamentum.whip.WhipsConfig;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.datafixers.util.Pair;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -527,7 +528,7 @@ public final class PageShot {
         }
         for (GuiEventListener child : mc.gui.screen().children()) {
             if (child instanceof AbstractWidget w && child.getClass().getSimpleName().equals("CornerButton")) {
-                MouseButtonEvent press = new MouseButtonEvent(w.getX() + 5, w.getY() + 5, new MouseButtonInfo(0, 0));
+                MouseButtonEvent press = new MouseButtonEvent(w.getX() + 5, w.getY() + 5, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
                 mc.gui.screen().mouseClicked(press, false);
                 mc.gui.screen().mouseReleased(press);
                 return;

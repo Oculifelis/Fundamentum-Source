@@ -200,27 +200,70 @@ public final class FTransfer {
 
     // ---- our stores seen as loader handlers ----
 
+    /**
+     * One undo record per buffer and per tank, shared by every handler made for it. A handler is made on each lookup, and
+     * the loader undoes an aborted transaction's records in the order they were made, so with a record each the last one
+     * would put back a value the first had already changed. Keys and values are weak and compared by identity: a
+     * transaction holds the records it uses, and nothing is kept once the handlers are gone.
+     */
+    private static final java.util.concurrent.ConcurrentMap<EnergyBuffer, EnergyJournal> ENERGY_JOURNALS =
+        new com.google.common.collect.MapMaker().weakKeys().weakValues().makeMap();
+    private static final java.util.concurrent.ConcurrentMap<FluidTank, TankJournal> TANK_JOURNALS =
+        new com.google.common.collect.MapMaker().weakKeys().weakValues().makeMap();
+
+    private static final class EnergyJournal extends SnapshotJournal<Integer> {
+        private final EnergyBuffer b;
+
+        EnergyJournal(EnergyBuffer b) {
+            this.b = b;
+        }
+
+        @Override
+        protected Integer createSnapshot() {
+            return b.stored();
+        }
+
+        @Override
+        protected void revertToSnapshot(Integer snapshot) {
+            b.restore(snapshot);
+        }
+
+        @Override
+        protected void onRootCommit(Integer original) {
+            if (b.stored() != original) b.changed();
+        }
+    }
+
+    private static final class TankJournal extends SnapshotJournal<FluidTank.Contents> {
+        private final FluidTank tank;
+
+        TankJournal(FluidTank tank) {
+            this.tank = tank;
+        }
+
+        @Override
+        protected FluidTank.Contents createSnapshot() {
+            return tank.contents();
+        }
+
+        @Override
+        protected void revertToSnapshot(FluidTank.Contents s) {
+            tank.restore(s.toFluid(), s.amount());
+        }
+
+        @Override
+        protected void onRootCommit(FluidTank.Contents original) {
+            if (!tank.contents().equals(original)) tank.changed();
+        }
+    }
+
     private static final class EnergyAdapter implements EnergyHandler {
         private final EnergyBuffer b;
-        private final SnapshotJournal<Integer> journal = new SnapshotJournal<>() {
-            @Override
-            protected Integer createSnapshot() {
-                return b.stored();
-            }
-
-            @Override
-            protected void revertToSnapshot(Integer snapshot) {
-                b.restore(snapshot);
-            }
-
-            @Override
-            protected void onRootCommit(Integer original) {
-                if (b.stored() != original) b.changed();
-            }
-        };
+        private final EnergyJournal journal;
 
         EnergyAdapter(EnergyBuffer b) {
             this.b = b;
+            this.journal = ENERGY_JOURNALS.computeIfAbsent(b, EnergyJournal::new);
         }
 
         @Override
@@ -258,29 +301,12 @@ public final class FTransfer {
 
     private static final class FluidAdapter implements ResourceHandler<FluidResource> {
         private final FluidTanks t;
-        private final SnapshotJournal<FluidTank.Contents[]> journal = new SnapshotJournal<>() {
-            @Override
-            protected FluidTank.Contents[] createSnapshot() {
-                FluidTank.Contents[] s = new FluidTank.Contents[t.tanks()];
-                for (int i = 0; i < s.length; i++) s[i] = t.tank(i).contents();
-                return s;
-            }
-
-            @Override
-            protected void revertToSnapshot(FluidTank.Contents[] s) {
-                for (int i = 0; i < s.length; i++) t.tank(i).restore(s[i].toFluid(), s[i].amount());
-            }
-
-            @Override
-            protected void onRootCommit(FluidTank.Contents[] original) {
-                for (int i = 0; i < original.length; i++) {
-                    if (!t.tank(i).contents().equals(original[i])) t.tank(i).changed();
-                }
-            }
-        };
+        private final TankJournal[] journals;
 
         FluidAdapter(FluidTanks t) {
             this.t = t;
+            this.journals = new TankJournal[t.tanks()];
+            for (int i = 0; i < this.journals.length; i++) this.journals[i] = TANK_JOURNALS.computeIfAbsent(t.tank(i), TankJournal::new);
         }
 
         @Override
@@ -319,7 +345,7 @@ public final class FTransfer {
             Fluid f = resource.getFluid();
             int n = tank.insert(f, amount, true);
             if (n > 0) {
-                journal.updateSnapshots(tx);
+                journals[index].updateSnapshots(tx);
                 tank.restore(f, tank.amount() + n);
             }
             return n;
@@ -332,7 +358,7 @@ public final class FTransfer {
             FluidTank tank = t.tank(index);
             int n = tank.extract(resource.getFluid(), amount, true);
             if (n > 0) {
-                journal.updateSnapshots(tx);
+                journals[index].updateSnapshots(tx);
                 tank.restore(tank.fluid(), tank.amount() - n);
             }
             return n;

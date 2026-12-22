@@ -85,11 +85,14 @@ public final class DataTables {
             for (DataTable<?> table : TABLES.values()) {
                 FileToIdConverter lister = FileToIdConverter.json(table.path());
                 List<Map.Entry<Identifier, JsonObject>> files = new ArrayList<>();
-                for (var entry : new TreeMap<>(lister.listMatchingResources(manager)).entrySet()) {
-                    try (Reader reader = entry.getValue().openAsReader()) {
-                        JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                        if (!ModGates.passes(json)) continue;
-                        files.add(Map.entry(lister.fileToId(entry.getKey()), json));
+                for (var entry : new TreeMap<>(lister.listMatchingResourceStacks(manager)).entrySet()) {
+                    try {
+                        JsonObject json = ModGates.top(entry.getValue(), copy -> {
+                            try (Reader reader = copy.openAsReader()) {
+                                return JsonParser.parseReader(reader).getAsJsonObject();
+                            }
+                        });
+                        if (json != null) files.add(Map.entry(lister.fileToId(entry.getKey()), json));
                     } catch (Exception e) {
                         LOG.error("data table {}: could not read {}", table.id(), entry.getKey(), e);
                     }

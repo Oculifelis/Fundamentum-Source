@@ -214,6 +214,7 @@ public final class Sentries {
 
     /** Declares a sentry item in code (with an attack hook, say); a data file for the item overrides the stats. */
     public static void register(Item item, SentryDefinition def) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.SUMMONS);
         CODE.put(item, def);
     }
 
@@ -261,7 +262,7 @@ public final class Sentries {
      * or "entity" (unknown or not a creature).
      */
     public static Placed place(ServerPlayer owner, Identifier item, SentryDefinition def, BlockPos clicked, Direction face) {
-        if (!SummonToggle.enabled(owner)) {
+        if (!SummonToggle.isOn(owner)) {
             return Placed.fail("summons_off");
         }
         if (!def.placement().allows(face)) {

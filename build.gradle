@@ -715,6 +715,17 @@ if (project.hasProperty('guidetest')) {
     sourceSets.main.resources.srcDir 'src/guidetest/resources'
 }
 
+// -Pclicktest: clicktest/GuideClick opens a guide page, clicks another and reads back the page.
+// Opened by the hidden client's "screen" step. Test runs only: never build a jar with -Pclicktest.
+if (project.hasProperty('clicktest')) {
+    sourceSets.main.java.srcDir 'src/clicktest/java'
+    sourceSets.main.resources.srcDir 'src/guidetest/resources'
+    neoForge.runs.named('client').configure {
+        systemProperty 'fundamentum.nofocus', 'true'
+        gameDirectory = project.file('run-clicktest')
+    }
+}
+
 // gradlew runClient -Phudshot[=perf]: hudshot/HudPerf times the HUD layers and hudshot/HudShot walks the HUD editor, the
 // guide, the multiblock views and the ghost preview off screen, muted and without taking the mouse, saving screenshots in
 // run-hudshot, then closes. Test runs only: never build a jar with -Phudshot.

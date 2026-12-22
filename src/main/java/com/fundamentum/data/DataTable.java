@@ -193,7 +193,7 @@ public final class DataTable<T> {
         Map<Identifier, T> values = new LinkedHashMap<>();
         new TreeMap<>(raw).forEach((key, json) -> {
             try {
-                values.put(key, this.decoder.apply(json));
+                values.put(key, Limits.reading(this.id + " entry " + key, () -> this.decoder.apply(json)));
                 rawOut.put(key, json);
             } catch (RuntimeException e) {
                 LOG.error("data table {}: entry {} is invalid, left out", this.id, key, e);
