@@ -33,7 +33,7 @@ final class PartyCommand {
     };
 
     static void init() {
-        FCommands.listen(d -> d.register(Commands.literal("party")
+        FCommands.listen(d -> d.register(Commands.literal("party").requires(FCommands.system(com.fundamentum.system.Systems.PARTIES))
             .then(Commands.literal("invite")
                 .then(Commands.argument("player", EntityArgument.player()).executes(PartyCommand::invite)))
             .then(Commands.literal("accept").executes(c -> accept(c, false))

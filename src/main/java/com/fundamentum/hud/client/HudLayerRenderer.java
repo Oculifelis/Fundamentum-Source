@@ -114,7 +114,7 @@ public final class HudLayerRenderer {
     private static int[] stacked(ResourceLocation id, HudLayout.Placement p, int[] at) {
         ResourceLocation above = BELOW.get(id);
         if (above == null || HudLayout.changed(id.toString()) || HudLayout.changed(above.toString())
-            || !HudLayers.enabled(above) || HudLayers.hideAll()) return at;
+            || !HudLayers.enabled(above) || !HudLayers.available(above) || HudLayers.hideAll()) return at;
         Element e = ELEMENTS.get(above);
         HudLayout.Placement q = HudLayout.get(above.toString());
         if (e == null || !e.sized() || q.anchor() != p.anchor() || q.x() != p.x() || q.y() != p.y()) return at;
@@ -130,11 +130,12 @@ public final class HudLayerRenderer {
         return e != null && e.sized();
     }
 
-    /** Opens the HUD editor when its key is pressed. */
+    /** Looks at which systems are on, and opens the HUD editor when its key is pressed. */
     @SubscribeEvent
     public static void editorKey(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        com.fundamentum.client.SystemKey.tick();
         while (com.fundamentum.client.Keys.HUD_EDITOR.consumeClick()) {
             if (mc.player != null && mc.screen == null) mc.setScreen(new HudEditorScreen(null));
         }

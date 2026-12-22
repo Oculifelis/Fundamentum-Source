@@ -40,6 +40,15 @@ public final class FCommands {
         return s -> s.hasPermission(2);
     }
 
+    /**
+     * For {@code requires}: hides a command from players while an optional system is off (see {@link com.fundamentum.system.Systems}), so it does
+     * not show up or run. Functions, command blocks and the console are let through, since functions are read before the
+     * world's data says which systems are on.
+     */
+    public static Predicate<CommandSourceStack> system(String system) {
+        return s -> s.getPlayer() == null || com.fundamentum.system.Systems.on(system);
+    }
+
     /** A namespaced id argument ({@code mymod:thing}). */
     public static ArgumentType<?> id() {
         return ResourceLocationArgument.id();

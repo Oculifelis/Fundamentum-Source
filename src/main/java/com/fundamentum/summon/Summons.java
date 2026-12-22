@@ -78,7 +78,7 @@ public final class Summons {
     public record Def(ResourceLocation entity, int count, @Nullable Double health, @Nullable Double damage, @Nullable Double speed, int respawn,
                       double leash, boolean fireImmune, int duration) {
         static Def fromJson(JsonObject json) {
-            return new Def(new ResourceLocation(json.get("entity").getAsString()), Math.max(1, integer(json, "count", 1)), number(json, "health"),
+            return new Def(new ResourceLocation(json.get("entity").getAsString()), Math.max(1, com.fundamentum.data.Limits.most("count", integer(json, "count", 1), 64)), number(json, "health"),
                 number(json, "damage"), number(json, "speed"), Math.max(0, integer(json, "respawn", 100)),
                 json.has("leash") ? Math.max(4.0, json.get("leash").getAsDouble()) : 24.0, json.has("fire_immune") && json.get("fire_immune").getAsBoolean(),
                 Math.max(0, integer(json, "duration", 0)));
@@ -188,7 +188,7 @@ public final class Summons {
 
     /** One check of a player's party (the half-second tick runs this); public for tests and tools. */
     public static void update(ServerPlayer player) {
-        if (!player.isAlive() || player.isSpectator() || !SummonToggle.enabled(player)) {
+        if (!player.isAlive() || player.isSpectator() || !SummonToggle.isOn(player)) {
             dismiss(player);
             return;
         }

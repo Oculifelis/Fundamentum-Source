@@ -41,6 +41,8 @@ public final class DodgeClient {
     public static void init() {
         HudLayerRenderer.register(LAYER, 412, true, new HudLayout.Placement(HudBox.Anchor.BOTTOM_CENTER, -122 - BOX_W / 2, -3),
             () -> visible() ? BOX_W : 0, () -> visible() ? BOX_H : 0, DodgeClient::draw);
+        com.fundamentum.hud.HudLayers.gate(LAYER, () -> com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.DODGE)
+            || com.fundamentum.weight.client.WeightClient.barShown());
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ClientTickEvent e) -> {
             if (e.phase == TickEvent.Phase.END) tick();
         });

@@ -2,9 +2,13 @@ package com.fundamentum.system;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
@@ -74,10 +78,60 @@ public final class SystemPacks {
         return out;
     }
 
+    private static volatile Set<String> kinds;
+
+    /** The kinds of Fundamentum data ({@code data/<any>/fundamentum/<kind>/}) the dependents' jars ship and that load with
+     * the installed mods; read once. */
+    private static Set<String> kinds() {
+        Set<String> k = kinds;
+        if (k != null) return k;
+        List<String> deps = dependents();
+        Set<String> out = new HashSet<>();
+        for (IModFileInfo f : ModList.get().getModFiles()) {
+            if (f.getMods().stream().noneMatch(m -> deps.contains(m.getModId()))) continue;
+            try {
+                Path data = f.getFile().findResource("data");
+                if (!Files.isDirectory(data)) continue;
+                try (Stream<Path> spaces = Files.list(data)) {
+                    for (Path space : spaces.toList()) {
+                        Path ours = space.resolve("fundamentum");
+                        if (!Files.isDirectory(ours)) continue;
+                        try (Stream<Path> kinds = Files.list(ours)) {
+                            for (Path kind : kinds.toList()) {
+                                String name = kind.getFileName().toString().replace("/", "");
+                                if (!out.contains(name) && loads(kind)) out.add(name);
+                            }
+                        }
+                    }
+                }
+            } catch (IOException | RuntimeException ignored) {
+                // an unreadable jar calls on nothing
+            }
+        }
+        kinds = k = Set.copyOf(out);
+        return k;
+    }
+
+    /** Whether any file of a kind passes its mod gate, so one shipped only for a missing mod calls on nothing. */
+    private static boolean loads(Path kind) throws IOException {
+        try (Stream<Path> files = Files.walk(kind)) {
+            for (Path file : (Iterable<Path>) files::iterator) {
+                if (!file.toString().endsWith(".json")) continue;
+                try (java.io.Reader reader = Files.newBufferedReader(file)) {
+                    if (com.fundamentum.data.ModGates.passes(com.google.gson.JsonParser.parseReader(reader))) return true;
+                } catch (IOException | RuntimeException ignored) {
+                    // a broken file loads nothing
+                }
+            }
+        }
+        return false;
+    }
+
     /** Whether a dependent's jar has this file; {@code <modid>} in the path stands for each of the jar's mod ids. */
     static boolean shipped(String path) {
         List<String> deps = dependents();
         if (deps.isEmpty()) return false;
+        if (path.startsWith(Systems.ANY)) return kinds().contains(path.substring(Systems.ANY.length(), path.length() - 1));
         for (IModFileInfo f : ModList.get().getModFiles()) {
             for (IModInfo mod : f.getMods()) {
                 if (!deps.contains(mod.getModId())) continue;

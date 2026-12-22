@@ -16,7 +16,7 @@ public final class HireClient {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         while (Keys.HIRE_ORDERS.consumeClick()) {
-            if (mc.player != null && mc.screen == null) mc.setScreen(new HireWheelScreen());
+            if (com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.HIRING) && mc.player != null && mc.screen == null) mc.setScreen(new HireWheelScreen());
         }
     }
 

@@ -1,9 +1,7 @@
 package com.fundamentum.moon;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import org.jetbrains.annotations.Nullable;
@@ -104,11 +102,7 @@ public record NightEvent(String id, double chance, int priority, String dimensio
     }
 
     private static List<String> strings(JsonObject o, String k) {
-        List<String> out = new ArrayList<>();
-        for (JsonElement e : o.has(k) ? o.getAsJsonArray(k) : new JsonArray()) {
-            out.add(e.getAsString());
-        }
-        return List.copyOf(out);
+        return List.copyOf(com.fundamentum.data.ModGates.ids(o.get(k)));
     }
 
     private static Number num(JsonObject o, String k, Number d) {

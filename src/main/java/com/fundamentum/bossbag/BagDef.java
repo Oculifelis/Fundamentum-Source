@@ -58,7 +58,7 @@ public record BagDef(List<ResourceLocation> entities, List<TagKey<EntityType<?>>
     public static BagDef fromJson(JsonObject o) {
         List<ResourceLocation> entities = new ArrayList<>();
         if (o.has("entity")) entities.add(new ResourceLocation(o.get("entity").getAsString()));
-        if (o.has("entities")) for (JsonElement e : o.getAsJsonArray("entities")) entities.add(new ResourceLocation(e.getAsString()));
+        for (String e : com.fundamentum.data.ModGates.ids(o.get("entities"))) entities.add(new ResourceLocation(e));
         List<TagKey<EntityType<?>>> tags = new ArrayList<>();
         if (o.has("tag")) {
             JsonElement t = o.get("tag");

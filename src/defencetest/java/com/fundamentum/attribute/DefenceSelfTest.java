@@ -362,9 +362,30 @@ public final class DefenceSelfTest {
         boolean wingless = player.tryToStartFallFlying();
         set(player, StatAttributes.ELYTRA_FLIGHT, 1);
         boolean flies = player.tryToStartFallFlying();
+        flightTick(player);
+        check(player.isFallFlying(), "wingless flight continues through the flight tick");
         player.stopFallFlying();
         set(player, StatAttributes.ELYTRA_FLIGHT, 0);
         check(!wingless && flies, "elytra_flight lets a player glide with no elytra");
+
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+        player.setOnGround(false);
+        boolean equipped = player.tryToStartFallFlying();
+        flightTick(player);
+        check(equipped && player.isFallFlying(), "equipped elytra still starts and ticks without the stat");
+        player.stopFallFlying();
+        player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+    }
+
+    // Isolate the check from fake-player movement, which can land the player during aiStep.
+    private static void flightTick(ServerPlayer player) {
+        try {
+            var update = LivingEntity.class.getDeclaredMethod("updateFallFlying");
+            update.setAccessible(true);
+            update.invoke(player);
+        } catch (ReflectiveOperationException ex) {
+            throw new AssertionError(ex);
+        }
     }
 
     private static MobEffect slowness() {

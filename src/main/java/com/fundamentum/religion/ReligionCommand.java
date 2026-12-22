@@ -34,7 +34,7 @@ final class ReligionCommand {
 
     static void init() {
         FCommands.listen(d -> {
-            d.register(Commands.literal("gods")
+            d.register(Commands.literal("gods").requires(FCommands.system(com.fundamentum.system.Systems.RELIGION))
                 .executes(c -> info(c, c.getSource().getPlayerOrException()))
                 .then(Commands.literal("follow").then(Commands.argument("god", FCommands.id()).suggests(GODS)
                     .executes(ReligionCommand::follow)))
@@ -43,7 +43,7 @@ final class ReligionCommand {
                 .then(Commands.literal("boon").then(Commands.argument("god", FCommands.id()).suggests(GODS)
                     .then(Commands.argument("boon", StringArgumentType.word()).suggests(BOONS).executes(ReligionCommand::boon)))));
             d.register(Commands.literal("fundamentum").requires(FCommands.op())
-                .then(Commands.literal("god")
+                .then(Commands.literal("god").requires(FCommands.system(com.fundamentum.system.Systems.RELIGION))
                     .then(Commands.literal("list").executes(ReligionCommand::list))
                     .then(Commands.literal("info").then(Commands.argument("player", EntityArgument.player())
                         .executes(c -> info(c, EntityArgument.getPlayer(c, "player")))))

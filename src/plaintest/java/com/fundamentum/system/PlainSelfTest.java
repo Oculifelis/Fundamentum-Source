@@ -1,18 +1,24 @@
 package com.fundamentum.system;
 
+import com.fundamentum.party.Parties;
+import com.fundamentum.party.PartyConfig;
 import com.fundamentum.port.FId;
 import com.fundamentum.port.FLife;
 import com.fundamentum.port.FReg;
+import com.fundamentum.port.FVanilla;
+import com.fundamentum.summon.SummonToggle;
 import com.fundamentum.unify.Unify;
 import com.fundamentum.unify.UnifyHooks;
 import com.fundamentum.unify.UnifyMap;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * must change nothing: every system is off, no system pack is offered, and unify leaves a Goety-like craft alone
  * ({@code plaintest:magic_emerald} shares the emerald gem tag, as Goety's Awakened Emerald does). Then unify is switched
  * on in its config, the bestiary in the systems config, and the elements called on through the API; after a /reload
- * those are on, their packs are loaded, a plain duplicate emerald is unified and the magic emerald still is not. The same
+ * those are on, their packs are loaded, a quest from a datapack has turned quests on, a plain duplicate emerald is unified and the magic emerald still is not. The same
  * file on every version. Writes plaintest-result.txt and stops the server. Log lines start with PLAINTEST.
  */
 public final class PlainSelfTest {
@@ -37,6 +43,7 @@ public final class PlainSelfTest {
 
     public static void init() {
         if (System.getProperty("fundamentum.plaintest") == null) return;
+        dropQuestPack();    // from a run that was cut short
         MAGIC_EMERALD = FReg.item(id("magic_emerald"), new Item.Properties());
         EMERALD = FReg.item(id("emerald"), new Item.Properties());
         FLife.serverTick(PlainSelfTest::tick);
@@ -79,6 +86,7 @@ public final class PlainSelfTest {
         if (ticks < 200) return;
         Unify.ENABLED.reset();
         Systems.configSwitch(Systems.BESTIARY).reset();
+        dropQuestPack();
         LINES.add(failed ? "RESULT FAIL" : "RESULT PASS");
         LOG.info("PLAINTEST RESULT {}", failed ? "FAIL" : "PASS");
         try {
@@ -99,6 +107,8 @@ public final class PlainSelfTest {
         check(id("magic_emerald").equals(UnifyHooks.shapelessResult(server, id("infuse"))), "the magic emerald craft gives the magic emerald");
         check(id("emerald").equals(UnifyHooks.shapelessResult(server, id("make_emerald"))), "a duplicate emerald craft is left alone too");
         check(!Systems.descriptions("minecraft") && Systems.descriptions("fundamentum"), "other mods' items get no description lines");
+
+        gated(server);
 
         // the rule unify uses, on Goety's own ids
         FId gem = FId.of("c", "gems/emerald");
@@ -123,7 +133,85 @@ public final class PlainSelfTest {
         Unify.ENABLED.set(true);
         Systems.configSwitch(Systems.BESTIARY).set(true);
         Systems.use(Systems.ELEMENTS);
+        addQuestPack(server);
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), "reload");
+    }
+
+    private static boolean usable(MinecraftServer server, ServerPlayer p, String command) {
+        var node = server.getCommands().getDispatcher().getRoot().getChild(command);
+        return node != null && node.canUse(server.createCommandSourceStack().withEntity(p));
+    }
+
+    /** Parties, quests, hiring, gods and dodges: off, on by config, on by a mod's call, on in a world that has some saved. */
+    private static void gated(MinecraftServer server) {
+        ServerPlayer a = FVanilla.fakePlayer(server.overworld(), "plain_anna");
+        ServerPlayer b = FVanilla.fakePlayer(server.overworld(), "plain_bram");
+        for (String c : List.of("party", "quests", "hire", "gods")) check(!usable(server, a, c), "a player has no /" + c);
+        check(Systems.active().isEmpty(), "the list players are sent is empty " + Systems.active());
+
+        // the file Fundamentum writes says enabled: true, but only as a commented default
+        String file = "";
+        try {
+            file = Files.readString(PartyConfig.enabled.config().globalFile());
+        } catch (IOException e) {
+            LOG.error("PLAINTEST could not read the party config", e);
+        }
+        check(file.contains("// \"enabled\": true") && PartyConfig.enabled.get() && !Systems.on(Systems.PARTIES),
+            "the written default in party.json5 does not turn parties on");
+        PartyConfig.enabled.set(true);
+        check(Systems.on(Systems.PARTIES) && usable(server, a, "party"), "enabled set to true in party.json5 does");
+        PartyConfig.enabled.reset();
+        check(!Systems.on(Systems.PARTIES), "and taking it out turns them off again");
+
+        for (String s : List.of(Systems.PARTIES, Systems.QUESTS, Systems.HIRING, Systems.RELIGION, Systems.DODGE, Systems.SUMMONS)) {
+            Systems.configSwitch(s).set(true);
+            boolean on = Systems.on(s) && Systems.active().equals(Set.of(s));
+            Systems.configSwitch(s).reset();
+            check(on && !Systems.on(s), s + " goes on and off with its switch in systems.json5, alone");
+        }
+
+        check(Parties.invite(a, b) == null && Parties.accept(b, null) == null && Systems.on(Systems.PARTIES), "a mod that forms a party has parties on");
+        Systems.forgetWorld();
+        check(!Systems.on(Systems.PARTIES), "parties are off before the world's saved data is looked at");
+        Parties.worldLoaded(server);
+        check(Systems.on(Systems.PARTIES) && usable(server, a, "party"), "a world with a saved party keeps parties on");
+        PartyConfig.enabled.set(false);
+        check(!Systems.on(Systems.PARTIES) && !usable(server, a, "party"), "enabled set to false in party.json5 keeps them off all the same");
+        PartyConfig.enabled.reset();
+        Parties.disband(a);
+        Systems.forgetWorld();
+        Parties.worldLoaded(server);
+        check(!Systems.on(Systems.PARTIES), "a world whose parties are gone has them off");
+
+        SummonToggle.enabled(a);
+        check(Systems.on(Systems.SUMMONS), "a mod reading the summon switch turns its key on");
+        Systems.forgetWorld();
+        Systems.use(Systems.HIRING);
+        check(Systems.on(Systems.HIRING) && usable(server, a, "hire"), "a mod's call turns hiring on");
+        Systems.forget(Systems.HIRING);
+        check(Systems.active().isEmpty(), "everything is off again " + Systems.active());
+    }
+
+    private static final Path QUEST_PACK = Path.of("world", "datapacks", "plainquest");
+    private static final String QUEST = "data/plaintest/fundamentum/quests/dirt.json";
+
+    private static void addQuestPack(MinecraftServer server) {
+        try (InputStream meta = PlainSelfTest.class.getResourceAsStream("/packs/bestiary/pack.mcmeta")) {
+            Files.createDirectories(QUEST_PACK.resolve(QUEST).getParent());
+            Files.write(QUEST_PACK.resolve("pack.mcmeta"), meta.readAllBytes());
+            Files.writeString(QUEST_PACK.resolve(QUEST), "{\"name\": \"Dirt\", \"objectives\": [{\"type\": \"collect\", \"item\": \"minecraft:dirt\", \"count\": 1}]}");
+        } catch (IOException | RuntimeException e) {
+            LOG.error("PLAINTEST could not write the quest pack", e);
+        }
+    }
+
+    private static void dropQuestPack() {
+        try {
+            Files.deleteIfExists(QUEST_PACK.resolve(QUEST));
+            Files.deleteIfExists(QUEST_PACK.resolve("pack.mcmeta"));
+        } catch (IOException e) {
+            LOG.error("PLAINTEST could not remove the quest pack", e);
+        }
     }
 
     private static void enabled(MinecraftServer server) {
@@ -131,6 +219,9 @@ public final class PlainSelfTest {
         check(!Systems.on(Systems.SOUL_FIRE) && !Systems.on(Systems.HEALTH_CAP), "systems nobody called on stay off");
         check(selected(server, "elements_default") && selected(server, "bestiary"), "their packs load on /reload");
         check(!selected(server, "soul_fire") && !selected(server, "slot_wings"), "other packs stay out");
+        ServerPlayer p = FVanilla.fakePlayer(server.overworld(), "plain_quest");
+        check(Systems.on(Systems.QUESTS) && usable(server, p, "quests"), "a datapack with a quest turns quests and /quests on");
+        check(!Systems.on(Systems.PARTIES) && !usable(server, p, "party") && !usable(server, p, "hire"), "parties and hiring stay off beside it");
         UnifyMap map = Unify.map();
         check(FId.of("minecraft", "emerald").equals(map.target(id("emerald"))), "a plain duplicate emerald is unified");
         check(map.target(id("magic_emerald")) == null, "the magic emerald is not unified");

@@ -135,6 +135,8 @@ public final class Dodges {
             TRACK.clear();
             OVERRIDE.clear();
         });
+        com.fundamentum.system.Systems.content(com.fundamentum.system.Systems.DODGE, () -> baseCharges.get() > 0 || !gear.isEmpty()
+            || styles.keySet().stream().anyMatch(id -> !id.namespace().equals("fundamentum")));
         DodgeHooks.init();
     }
 
@@ -400,6 +402,7 @@ public final class Dodges {
             if (t == null) {
                 int max = maxCharges(p);
                 if (max == 0) continue;
+                com.fundamentum.system.Systems.useInWorld(com.fundamentum.system.Systems.DODGE);
                 t = TRACK.computeIfAbsent(p.getUUID(), u -> new Track());
             }
             t.player = p;

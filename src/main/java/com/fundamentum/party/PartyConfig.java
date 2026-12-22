@@ -53,6 +53,7 @@ public final class PartyConfig {
         made = true;
         FConfig c = FConfig.create(ID);
         enabled = c.bool("enabled", true);
+        com.fundamentum.system.Systems.ownSwitch(com.fundamentum.system.Systems.PARTIES, enabled, true);
         maxPartySize = c.integer("max_party_size", 8, 2, 64);
         inviteSeconds = c.integer("invite_seconds", 60, 5, 3600);
         detailRange = c.integer("detail_range", 128, 16, 4096);
