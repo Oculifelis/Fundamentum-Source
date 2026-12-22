@@ -7,6 +7,7 @@ import com.fundamentum.attribute.StatAttributes;
 import com.fundamentum.slots.Slots;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
+import com.fundamentum.data.Limits;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -68,9 +69,9 @@ public final class Wings {
     public record Fx(List<String> burst, int burstCount, List<String> flap, int flapCount, List<String> trail, double trailRate,
                      @Nullable String flapSound, @Nullable String takeoffSound, float volume, float pitch, float flapSpeed) {
         static Fx fromJson(JsonObject json) {
-            return new Fx(ids(json.get("burst")), json.has("burst_count") ? json.get("burst_count").getAsInt() : 12,
-                ids(json.get("flap")), json.has("flap_count") ? json.get("flap_count").getAsInt() : 4,
-                ids(json.get("trail")), json.has("trail_rate") ? json.get("trail_rate").getAsDouble() : 0.4,
+            return new Fx(ids(json.get("burst")), json.has("burst_count") ? Limits.most("burst_count", json.get("burst_count").getAsInt(), 200) : 12,
+                ids(json.get("flap")), json.has("flap_count") ? Limits.most("flap_count", json.get("flap_count").getAsInt(), 200) : 4,
+                ids(json.get("trail")), json.has("trail_rate") ? Limits.most("trail_rate", json.get("trail_rate").getAsDouble(), 200) : 0.4,
                 json.has("flap_sound") ? json.get("flap_sound").getAsString() : null,
                 json.has("takeoff_sound") ? json.get("takeoff_sound").getAsString() : null,
                 json.has("volume") ? json.get("volume").getAsFloat() : 0.5F,

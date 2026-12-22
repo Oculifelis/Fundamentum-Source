@@ -118,11 +118,15 @@ public final class BiomeSlices {
     private static Map<ResourceLocation, JsonObject> read(ResourceManager manager, String path) {
         FileToIdConverter lister = FileToIdConverter.json(path);
         Map<ResourceLocation, JsonObject> files = new TreeMap<>();
-        for (Map.Entry<ResourceLocation, Resource> entry : new TreeMap<>(lister.listMatchingResources(manager)).entrySet()) {
+        for (Map.Entry<ResourceLocation, List<Resource>> entry : new TreeMap<>(lister.listMatchingResourceStacks(manager)).entrySet()) {
             ResourceLocation id = lister.fileToId(entry.getKey());
-            try (Reader reader = entry.getValue().openAsReader()) {
-                JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                if (com.fundamentum.data.ModGates.passes(json)) files.put(id, json);
+            try {
+                JsonObject json = com.fundamentum.data.ModGates.top(entry.getValue(), copy -> {
+                    try (Reader reader = copy.openAsReader()) {
+                        return JsonParser.parseReader(reader).getAsJsonObject();
+                    }
+                });
+                if (json != null) files.put(id, json);
             } catch (Exception e) {
                 LOG.warn("Biome slices: {} could not be read ({}), skipped", id, e.toString());
             }
@@ -338,26 +342,30 @@ public final class BiomeSlices {
         Map<String, Map<String, List<SurfaceRules.RuleSource>>> rules = new TreeMap<>();
         for (Map.Entry<ResourceLocation, JsonObject> file : files.entrySet()) {
             ResourceLocation id = file.getKey();
-            JsonObject json = file.getValue();
-            String dimension = json.has("dimension") ? json.get("dimension").getAsString() : SliceSpec.OVERWORLD;
-            String missing = null;
-            if (json.has("requires")) {
-                for (var r : json.getAsJsonArray("requires")) if (!ModList.get().isLoaded(r.getAsString())) missing = r.getAsString();
+            try {
+                JsonObject json = file.getValue();
+                String dimension = json.has("dimension") ? json.get("dimension").getAsString() : SliceSpec.OVERWORLD;
+                String missing = null;
+                for (String mod : com.fundamentum.data.ModGates.ids(json.get("requires"))) if (!ModList.get().isLoaded(mod)) missing = mod;
+                if (missing != null) {
+                    SURFACE.add(id + ": skipped, needs mod " + missing);
+                    continue;
+                }
+                var result = SurfaceRules.RuleSource.CODEC.parse(ops, json.get("rule"));
+                if (result.error().isPresent() || result.result().isEmpty()) {
+                    String why = result.error().map(e -> e.message()).orElse("no \"rule\"");
+                    LOG.warn("Biome slices: surface rule {} is not valid ({}), skipped", id, why);
+                    SURFACE.add(id + ": invalid, " + why);
+                    continue;
+                }
+                rules.computeIfAbsent(dimension, k -> new TreeMap<>()).computeIfAbsent(id.getNamespace(), k -> new ArrayList<>())
+                    .add(result.result().get());
+                SURFACE.add(id + ": " + dimension);
+            } catch (RuntimeException broken) {
+                // one broken file must not cost every other mod its ground
+                LOG.warn("Biome slices: surface rule {} could not be read ({}), skipped", id, broken.toString());
+                SURFACE.add(id + ": invalid, " + broken);
             }
-            if (missing != null) {
-                SURFACE.add(id + ": skipped, needs mod " + missing);
-                continue;
-            }
-            var result = SurfaceRules.RuleSource.CODEC.parse(ops, json.get("rule"));
-            if (result.error().isPresent() || result.result().isEmpty()) {
-                String why = result.error().map(e -> e.message()).orElse("no \"rule\"");
-                LOG.warn("Biome slices: surface rule {} is not valid ({}), skipped", id, why);
-                SURFACE.add(id + ": invalid, " + why);
-                continue;
-            }
-            rules.computeIfAbsent(dimension, k -> new TreeMap<>()).computeIfAbsent(id.getNamespace(), k -> new ArrayList<>())
-                .add(result.result().get());
-            SURFACE.add(id + ": " + dimension);
         }
         Registry<LevelStem> stems = server.registryAccess().registryOrThrow(Registries.LEVEL_STEM);
         for (Map.Entry<String, Map<String, List<SurfaceRules.RuleSource>>> dim : rules.entrySet()) {

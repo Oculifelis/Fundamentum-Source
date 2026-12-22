@@ -125,8 +125,9 @@ final class HireRuntime {
     // ---- spawning
 
     /** Makes the offer's units, tagged with the contract id, without adding them to the world: the contract must be
-     *  stored first, or the join check drops the tag as stale. */
-    static List<Mob> spawnUnits(Offer o, ServerLevel level, BlockPos at, String contractId) {
+     *  stored first, or the join check drops the tag as stale. {@code spare} is how many more units than the offer's least
+     *  the owner has room for. */
+    static List<Mob> spawnUnits(Offer o, ServerLevel level, BlockPos at, String contractId, int spare) {
         List<Mob> out = new ArrayList<>();
         for (JsonObject u : o.units()) {
             FId typeId = FId.tryOf(J.s(u, "entity", ""));
@@ -140,7 +141,9 @@ final class HireRuntime {
             if (ce != null && ce.isJsonObject()) {
                 int lo = J.i(ce.getAsJsonObject(), "min", 1);
                 int hi = Math.max(lo, J.i(ce.getAsJsonObject(), "max", lo));
-                n = lo + level.getRandom().nextInt(hi - lo + 1);
+                int more = Math.min(spare, level.getRandom().nextInt(hi - lo + 1));
+                spare -= more;
+                n = lo + more;
             } else {
                 n = J.i(u, "count", 1);
             }

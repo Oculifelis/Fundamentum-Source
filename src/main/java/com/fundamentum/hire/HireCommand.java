@@ -39,7 +39,7 @@ final class HireCommand {
     };
 
     static void init() {
-        FCommands.listen(d -> d.register(Commands.literal("hire")
+        FCommands.listen(d -> d.register(Commands.literal("hire").requires(FCommands.system(com.fundamentum.system.Systems.HIRING))
             .then(Commands.literal("list").executes(c -> list(c, c.getSource().getPlayerOrException())))
             .then(Commands.literal("take")
                 .then(Commands.argument("offer", FCommands.id()).suggests(OFFERS)
@@ -65,7 +65,7 @@ final class HireCommand {
             .then(Commands.literal("paychest")
                 .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(HireCommand::payChest)))));
         FCommands.listen(d -> d.register(Commands.literal("fundamentum").requires(FCommands.op())
-            .then(Commands.literal("hire")
+            .then(Commands.literal("hire").requires(FCommands.system(com.fundamentum.system.Systems.HIRING))
                 .then(Commands.literal("offers")
                     .then(Commands.argument("player", EntityArgument.player()).executes(HireCommand::offers)))
                 .then(Commands.literal("give")
@@ -85,7 +85,7 @@ final class HireCommand {
                         .then(Commands.argument("n", DoubleArgumentType.doubleArg(0)).executes(HireCommand::loyalty))))
                 .then(Commands.literal("advance")
                     .then(Commands.argument("contract", StringArgumentType.word())
-                        .then(Commands.argument("minutes", DoubleArgumentType.doubleArg(0)).executes(HireCommand::advance)))))));
+                        .then(Commands.argument("minutes", DoubleArgumentType.doubleArg(0, 100000)).executes(HireCommand::advance)))))));
     }
 
     private static void say(CommandContext<CommandSourceStack> c, String text) {

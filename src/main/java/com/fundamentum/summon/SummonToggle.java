@@ -42,15 +42,21 @@ public final class SummonToggle {
         });
     }
 
-    /** True when the player's summons are on. */
+    /** True when the player's summons are on. A mod that asks has summons of its own, so this turns the Toggle Summons key on. */
     public static boolean enabled(Player player) {
+        com.fundamentum.system.Systems.useInWorld(com.fundamentum.system.Systems.SUMMONS);
+        return isOn(player);
+    }
+
+    /** {@link #enabled} for Fundamentum's own checks. */
+    static boolean isOn(Player player) {
         Boolean on = ENABLED.getOrNull(player);
         return on == null || on;
     }
 
     /** Flips the switch and shows the new state on the action bar. Returns the new state. */
     public static boolean toggle(ServerPlayer player) {
-        boolean on = !enabled(player);
+        boolean on = !isOn(player);
         set(player, on);
         player.displayClientMessage(Component.translatable(on ? "message.fundamentum.summons.on" : "message.fundamentum.summons.off")
             .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY), true);

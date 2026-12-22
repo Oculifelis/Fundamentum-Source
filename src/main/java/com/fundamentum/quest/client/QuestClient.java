@@ -30,7 +30,12 @@ public final class QuestClient {
         QuestSync.sink = json -> Minecraft.getInstance().execute(() -> accept(json));
         HudLayerRenderer.register(LAYER, 420, true, new HudLayout.Placement(HudBox.Anchor.TOP_RIGHT, -4, 52),
             QuestClient::width, () -> Math.max(0, QuestJournal.hudLines().size() * ROW - 1), QuestClient::draw);
+        com.fundamentum.hud.HudLayers.gate(LAYER, QuestClient::on);
         NeoForge.EVENT_BUS.addListener(QuestClient::tick);
+    }
+
+    private static boolean on() {
+        return com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.QUESTS);
     }
 
     private static void accept(String json) {
@@ -46,13 +51,14 @@ public final class QuestClient {
 
     private static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        Object now = mc.getConnection();
+        // the hello waits until quests are on, which the server may only say after the player joined
+        Object now = on() ? mc.getConnection() : null;
         if (now != connection) {
             connection = now;
             if (now != null) QuestJournal.send("hello", null);
         }
         while (Keys.QUESTS.consumeClick()) {
-            if (mc.player != null && mc.screen == null) QuestJournal.send("open", null);
+            if (on() && mc.player != null && mc.screen == null) QuestJournal.send("open", null);
         }
     }
 

@@ -63,11 +63,16 @@ public final class GuideClientHooks {
         }
     }
 
-    public static final KeyMapping GUIDE = new KeyMapping("key.fundamentum.guide", InputConstants.Type.KEYSYM, Keys.key(GLFW.GLFW_KEY_G), Keys.CATEGORY);
+    public static final KeyMapping GUIDE = new com.fundamentum.client.SystemKey("key.fundamentum.guide", GLFW.GLFW_KEY_G, GuideClientHooks::hasGuide);
     private static Item hovered;
     private static long hoveredAt;
 
     private GuideClientHooks() { }
+
+    /** Whether there is a guide for the key to open: the bestiary, or pages from a mod or resource pack. */
+    private static boolean hasGuide() {
+        return com.fundamentum.system.Systems.on(com.fundamentum.system.Systems.BESTIARY) || Guides.library().books().keySet().stream().anyMatch(ns -> !ns.equals("fundamentum"));
+    }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {

@@ -1,5 +1,6 @@
 package com.fundamentum.ball;
 
+import com.fundamentum.data.Limits;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -21,7 +22,7 @@ import java.util.function.Predicate;
  * @param drag       share of the speed lost each tick in the air
  * @param waterDrag  share of the speed lost each tick in water
  * @param gravity    blocks a tick squared
- * @param maxSpeed   no hit or push takes it faster than this
+ * @param maxSpeed   no hit or push takes it faster than this (at most 20 in a file, since every block on its way is checked)
  * @param restSpeed  below this, on the ground, the ball stops and sleeps until something moves it
  * @param defaultHit what a hit with an item no entry names does
  * @param hits       hits by item or item tag, first match wins (item entries are checked before tag entries)
@@ -91,6 +92,8 @@ public record BallDef(double radius, double mass, double bounciness, double fric
         }
     }
 
+    /** The highest {@code max_speed} a file can set. */
+    static final double MAX_SPEED = 20;
     public static final Hit DEFAULT_HIT = new Hit("", "", 0.8, 0.2);
     public static final BallDef DEFAULT = new BallDef(0.25, 1.0, 0.6, 0.1, 0.03, 0.01, 0.12, 0.04, 3.0, 0.01,
         DEFAULT_HIT, List.of(), new Shield(0.8, 0.5), new Body(0.4, 1.0, 0.0), 0.3, "", false, Lost.RETURN);
@@ -111,7 +114,7 @@ public record BallDef(double radius, double mass, double bounciness, double fric
             clamp(num(o, "bounciness", bounciness), 0, 1), clamp(num(o, "friction", friction), 0, 1),
             clamp(num(o, "rolling", rolling), 0, 1), clamp(num(o, "drag", drag), 0, 1),
             clamp(num(o, "water_drag", waterDrag), 0, 1), num(o, "gravity", gravity),
-            Math.max(0.01, num(o, "max_speed", maxSpeed)), Math.max(0, num(o, "rest_speed", restSpeed)),
+            o.has("max_speed") ? Math.max(0.01, Limits.most("max_speed", num(o, "max_speed", maxSpeed), MAX_SPEED)) : maxSpeed, Math.max(0, num(o, "rest_speed", restSpeed)),
             def, list,
             o.has("shield") && o.get("shield").isJsonObject() ? Shield.read(o.getAsJsonObject("shield"), shield) : shield,
             o.has("body") && o.get("body").isJsonObject() ? Body.read(o.getAsJsonObject("body"), body) : body,

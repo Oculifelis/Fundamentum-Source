@@ -136,6 +136,7 @@ public final class Quests {
         NeoForge.EVENT_BUS.addListener(Quests::onCraft);
         NeoForge.EVENT_BUS.addListener(Quests::onTrade);
         NeoForge.EVENT_BUS.addListener(Quests::onEntityUse);
+        com.fundamentum.system.Systems.content(com.fundamentum.system.Systems.QUESTS, () -> !defs.isEmpty() || !QuestNpcs.all().isEmpty());
         registerBuiltins();
         registerConditions();
         QuestCommand.init();
@@ -165,6 +166,12 @@ public final class Quests {
 
     /** Adds an objective type. */
     public static void register(String type, Objective objective) {
+        com.fundamentum.system.Systems.use(com.fundamentum.system.Systems.QUESTS);
+        builtin(type, objective);
+    }
+
+    /** One of Fundamentum's own objective types; these alone do not turn quests on. */
+    public static void builtin(String type, Objective objective) {
         TYPES.put(type, objective);
     }
 
@@ -568,13 +575,13 @@ public final class Quests {
     }
 
     private static void registerBuiltins() {
-        register("kill", new Objective() {
+        builtin("kill", new Objective() {
             @Override
             public boolean matches(ServerPlayer p, JsonObject o, Object ctx) {
                 return entityMatches(o, ctx);
             }
         });
-        register("trade", new Objective() {
+        builtin("trade", new Objective() {
             @Override
             public boolean matches(ServerPlayer p, JsonObject o, Object ctx) {
                 return entityMatches(o, ctx);
@@ -586,15 +593,15 @@ public final class Quests {
                 return blockMatches(o, ctx);
             }
         };
-        register("break", block);
-        register("place", block);
-        register("craft", new Objective() {
+        builtin("break", block);
+        builtin("place", block);
+        builtin("craft", new Objective() {
             @Override
             public boolean matches(ServerPlayer p, JsonObject o, Object ctx) {
                 return ctx instanceof ItemStack s && itemMatches(o, s);
             }
         });
-        register("collect", new Objective() {
+        builtin("collect", new Objective() {
             @Override
             public int poll(ServerPlayer p, JsonObject o) {
                 return countItems(p, o);
@@ -613,27 +620,27 @@ public final class Quests {
                 }
             }
         });
-        register("visit", new Objective() {
+        builtin("visit", new Objective() {
             @Override
             public boolean matches(ServerPlayer p, JsonObject o, Object ctx) {
                 return at(p, o);
             }
         });
-        register("survive_night", new Objective() { });
-        register("act", new Objective() {
+        builtin("survive_night", new Objective() { });
+        builtin("act", new Objective() {
             @Override
             public boolean matches(ServerPlayer p, JsonObject o, Object ctx) {
                 return o.has("act") && o.get("act").getAsString().equals(ctx);
             }
         });
-        register("unlock", new Objective() {
+        builtin("unlock", new Objective() {
             @Override
             public int poll(ServerPlayer p, JsonObject o) {
                 FId id = o.has("id") ? FId.tryOf(o.get("id").getAsString()) : null;
                 return id != null && Unlocks.has(p, id) ? QuestDef.count(o) : 0;
             }
         });
-        register("condition", new Objective() {
+        builtin("condition", new Objective() {
             @Override
             public int poll(ServerPlayer p, JsonObject o) {
                 return Conditions.test(o.get("condition"), Conditions.Context.of(p)) ? QuestDef.count(o) : 0;

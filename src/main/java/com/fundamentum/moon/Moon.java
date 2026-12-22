@@ -273,10 +273,7 @@ public record Moon(String id, double chance, int priority, String dimension, Lis
             spawns.add(new Spawn(so.get("entity").getAsString(), num(so, "chance", 0.3).floatValue(), num(so, "cap", 4).intValue(),
                 Math.max(20, num(so, "interval", 160).intValue())));
         }
-        List<String> requires = new ArrayList<>();
-        for (JsonElement e : array(o, "requires")) {
-            requires.add(e.getAsString());
-        }
+        List<String> requires = com.fundamentum.data.ModGates.ids(o.get("requires"));
         List<Integer> phases = new ArrayList<>();
         for (JsonElement e : array(o, "moon_phases")) {
             phases.add(Math.floorMod(e.getAsInt(), 8));

@@ -118,6 +118,11 @@ public final class ConfigEntry {
         return (this.side == FConfig.Side.CLIENT || this.worldValue == null) && this.fileValue == null;
     }
 
+    /** True when a config file or a datapack sets this entry, so its value was picked by someone. */
+    public boolean chosen() {
+        return !isDefault() || this.dataDefault != null;
+    }
+
     /** The value to show on the screen: the server's copy for a synced entry while connected to one. */
     public Object shown() {
         if (this.side == FConfig.Side.SERVER && this.synced != null && !FConfig.serverRunning()) return this.synced;

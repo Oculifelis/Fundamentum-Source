@@ -45,12 +45,6 @@ public final class UtilityStats {
     /** The wear {@code amount} left after the holder's durability_saving skips each point by chance. */
     public static int wear(@Nullable Entity holder, int amount, RandomSource random) {
         double chance = value(holder, StatAttributes.DURABILITY_SAVING);
-        if (amount <= 0 || chance <= 0) return amount;
-        if (chance >= 1) return 0;
-        int left = 0;
-        for (int i = 0; i < amount; i++) {
-            if (random.nextDouble() >= chance) left++;
-        }
-        return left;
+        return Rolls.left(amount, chance, random::nextDouble);
     }
 }

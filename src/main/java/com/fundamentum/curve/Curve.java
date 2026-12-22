@@ -65,6 +65,8 @@ public final class Curve {
     }
 
     private static final int DENSITY = 8;
+    /** The most samples or frames one curve gets: 8192 blocks of curve at the density above. */
+    private static final int MOST = 65536;
 
     private final Vec p0;
     private final Vec p1;
@@ -80,7 +82,7 @@ public final class Curve {
         this.p2 = p2;
         this.p3 = p3;
         double chord = p0.sub(p3).length() + p0.sub(p1).length() + p2.sub(p3).length();
-        int n = Math.max(16, (int) Math.ceil(chord * DENSITY));
+        int n = (int) Math.max(16, Math.min(MOST, Math.ceil(chord * DENSITY)));
         ts = new double[n + 1];
         arc = new double[n + 1];
         Vec prev = p0;
@@ -188,7 +190,7 @@ public final class Curve {
     /** Frames about {@code step} apart along the curve, both ends included; normals do not twist along the curve. */
     public List<Frame> frames(double step) {
         double len = length();
-        int n = Math.max(1, (int) Math.ceil(len / Math.max(1e-3, step)));
+        int n = (int) Math.max(1, Math.min(MOST, Math.ceil(len / Math.max(1e-3, step))));
         List<Frame> out = new ArrayList<>(n + 1);
         Vec normal = null;
         for (int i = 0; i <= n; i++) {
