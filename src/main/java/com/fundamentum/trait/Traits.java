@@ -17,12 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PathPackResources;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.repository.Pack;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.CombatRules;
 import net.minecraft.world.damagesource.DamageSource;
@@ -41,7 +36,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.AddPackFindersEvent;
 import net.minecraftforge.event.ItemAttributeModifierEvent;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -51,7 +45,6 @@ import net.minecraftforge.event.entity.living.ShieldBlockEvent;
 import net.minecraftforge.event.entity.player.CriticalHitEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModList;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;
 import org.jetbrains.annotations.Nullable;
@@ -127,7 +120,6 @@ public final class Traits {
 
     public static void init(IEventBus modBus) {
         EFFECTS.register(modBus);
-        modBus.addListener(Traits::packs);
         MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent e) -> clearCache());
         MinecraftForge.EVENT_BUS.addListener(Traits::attributes);
         MinecraftForge.EVENT_BUS.addListener(Traits::crit);
@@ -143,14 +135,6 @@ public final class Traits {
             if (FVanilla.modLoaded(id)) return true;
         }
         return false;
-    }
-
-    private static void packs(AddPackFindersEvent event) {
-        if (event.getPackType() != PackType.SERVER_DATA || !spartanLoaded()) return;
-        var path = ModList.get().getModFileById("fundamentum").getFile().findResource("packs/spartan_traits");
-        Pack pack = Pack.readMetaAndCreate("mod/fundamentum:packs/spartan_traits", Component.translatable("pack.fundamentum.spartan_traits"),
-            false, name -> new PathPackResources(name, path, true), PackType.SERVER_DATA, Pack.Position.TOP, PackSource.BUILT_IN);
-        if (pack != null) event.addRepositorySource(add -> add.accept(pack));
     }
 
     public static void clearCache() {

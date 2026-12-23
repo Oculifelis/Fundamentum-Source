@@ -40,21 +40,25 @@ public final class SystemPacks {
         add(event, "elements_default", () -> Systems.on(Systems.ELEMENTS));
         add(event, "soul_fire", () -> Systems.on(Systems.SOUL_FIRE));
         add(event, "bestiary", () -> Systems.on(Systems.BESTIARY));
+        add(event, "spartan_traits", com.fundamentum.trait.Traits::spartanLoaded);
         for (String slot : Systems.SLOTS) {
             String system = Systems.slot(slot);
             add(event, system, () -> Systems.on(system));
         }
     }
 
-    /** Offers {@code packs/<name>} from Fundamentum's jar as "mod/fundamentum:packs/<name>" while {@code on} holds. */
+    /**
+     * Offers {@code datapacks/<name>} from Fundamentum's jar as "mod/fundamentum:datapacks/<name>" while {@code on} holds,
+     * at the bottom of the pack order ({@link PackOrder} says why).
+     */
     private static void add(AddPackFindersEvent event, String name, BooleanSupplier on) {
         var file = ModList.get().getModFileById("fundamentum");
         if (file == null) return;
-        Path path = file.getFile().findResource("packs/" + name);
+        Path path = file.getFile().findResource(PackOrder.FOLDER + name);
         if (!Files.isDirectory(path)) return;
-        String id = "mod/fundamentum:packs/" + name;
+        String id = PackOrder.ID + name;
         Pack pack = Pack.readMetaAndCreate(id, Component.translatable("pack.fundamentum." + name), false,
-            n -> new PathPackResources(n, path, true), PackType.SERVER_DATA, Pack.Position.TOP, PackSource.BUILT_IN);
+            n -> new PathPackResources(n, path, true), PackType.SERVER_DATA, Pack.Position.BOTTOM, PackSource.BUILT_IN);
         if (pack != null) event.addRepositorySource(accept -> {
             if (on.getAsBoolean()) accept.accept(pack);
         });

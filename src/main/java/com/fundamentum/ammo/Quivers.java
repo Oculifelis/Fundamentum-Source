@@ -12,6 +12,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -19,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * ships no quiver of its own; other mods' items opt in (see {@link QuiverAccess}).
  */
 public final class Quivers {
-    /** Items in this tag are quivers using the standard container contents, 9 stacks. */
+    /** Items in this tag are quivers using the standard container contents: 9 stacks, or more when they hold more. */
     public static final TagKey<Item> TAG = TagKey.create(Registries.ITEM, new ResourceLocation("fundamentum", "quivers"));
 
     private static final Map<Item, QuiverAccess> REGISTERED = new ConcurrentHashMap<>();
@@ -89,12 +91,21 @@ public final class Quivers {
         return new QuiverAccess() {
             @Override
             public int size(ItemStack quiver) {
-                return size;
+                // an item that already holds more keeps every slot, or writing it back would delete the rest
+                int slots = size;
+                CompoundTag tag = quiver.getTag();
+                if (tag != null) {
+                    ListTag items = tag.getList("Items", Tag.TAG_COMPOUND);
+                    for (int i = 0; i < items.size(); i++) {
+                        slots = Math.max(slots, (items.getCompound(i).getByte("Slot") & 255) + 1);
+                    }
+                }
+                return slots;
             }
 
             @Override
             public List<ItemStack> contents(ItemStack quiver) {
-                NonNullList<ItemStack> items = NonNullList.withSize(size, ItemStack.EMPTY);
+                NonNullList<ItemStack> items = NonNullList.withSize(size(quiver), ItemStack.EMPTY);
                 CompoundTag tag = quiver.getTag();
                 if (tag != null && tag.contains("Items")) {
                     ContainerHelper.loadAllItems(tag, items);
@@ -104,8 +115,8 @@ public final class Quivers {
 
             @Override
             public void setContents(ItemStack quiver, List<ItemStack> contents) {
-                NonNullList<ItemStack> items = NonNullList.withSize(size, ItemStack.EMPTY);
-                for (int i = 0; i < size && i < contents.size(); i++) {
+                NonNullList<ItemStack> items = NonNullList.withSize(Math.max(size, contents.size()), ItemStack.EMPTY);
+                for (int i = 0; i < contents.size(); i++) {
                     items.set(i, contents.get(i));
                 }
                 ContainerHelper.saveAllItems(quiver.getOrCreateTag(), items, true);

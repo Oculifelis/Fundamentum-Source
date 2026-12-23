@@ -221,6 +221,11 @@ minecraft {
                 property 'fundamentum.mounttest', 'true'
                 workingDirectory project.file('run-mounttest')
             }
+            // gradlew runServer -Plosstest: items that must not be copied, kept for free or deleted (losstest/LossSelfTest), stops the server when done
+            if (project.hasProperty('losstest')) {
+                property 'fundamentum.losstest', 'true'
+                workingDirectory project.file('run-losstest')
+            }
             // gradlew runServer -Psummontoggletest: the summon switch (summon/SummonToggleSelfTest), stops the server when done
             if (project.hasProperty('summontoggletest')) {
                 property 'fundamentum.summontoggletest', 'true'
@@ -308,6 +313,14 @@ minecraft {
             if (project.hasProperty('multiblocktest')) {
                 property 'fundamentum.multiblocktest', 'true'
                 workingDirectory project.file('run-multiblocktest')
+            }
+            // gradlew runServer -Ppackordertest=fresh, then =again: a world's own datapacks win over the built-in ones, in a new
+            // world and after a restart (system/PackOrderSelfTest). =old does the same for a world made by 2.8.0.2, put in
+            // run-packordertest first. Each stops the server when done. A run of its own would get no main class from Forge.
+            if (project.hasProperty('packordertest')) {
+                property 'fundamentum.packorder', project.property('packordertest').toString()
+                property 'fundamentum.systems', 'elements,bestiary,soul_fire,slot_hook,slot_wings'
+                workingDirectory project.file('run-packordertest')
             }
             // gradlew runServer -Pbiometest: the biome slice test (biome/BiomeSliceSelfTest) in a fresh world, own injector;
             // -Pbiometest=tb runs it with TerraBlender on the run classpath (run-biometest-tb)
@@ -514,6 +527,11 @@ if (project.hasProperty('apothictest')) {
     }
 }
 
+// The datapack order test's code, only with -Ppackordertest
+if (project.hasProperty('packordertest')) {
+    sourceSets.main.java.srcDir 'src/packordertest/java'
+}
+
 // The plain-install test's code and data, only in -Pplaintest runs
 if (project.hasProperty('plaintest')) {
     sourceSets.main.java.srcDir 'src/plaintest/java'
@@ -618,6 +636,11 @@ if (project.hasProperty('covtest')) {
 if (project.hasProperty('mounttest')) {
     sourceSets.main.java.srcDir 'src/mounttest/java'
     sourceSets.main.resources.srcDir 'src/mounttest/resources'
+}
+// The item loss test's code and data, only in -Plosstest runs
+if (project.hasProperty('losstest')) {
+    sourceSets.main.java.srcDir 'src/losstest/java'
+    sourceSets.main.resources.srcDir 'src/losstest/resources'
 }
 // The summon switch test's code and data, only in -Psummontoggletest runs
 if (project.hasProperty('summontoggletest')) {

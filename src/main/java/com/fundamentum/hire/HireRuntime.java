@@ -81,7 +81,8 @@ final class HireRuntime {
     private record Recall(String contract, UUID unit, ResourceKey<Level> dim, int cx, int cz, long until) { }
     private static final List<Recall> RECALLS = new ArrayList<>();
     /** Open offer lists per player, so a click in chat can hire from the recruiter that showed them. */
-    record Session(FId route, @Nullable UUID recruiter, @Nullable BlockPos block, List<FId> offers, long until) { }
+    record Session(FId route, @Nullable UUID recruiter, @Nullable BlockPos block, List<FId> offers, long until,
+                   @Nullable String contractItem) { }
     static final Map<UUID, Session> SESSIONS = new HashMap<>();
     private static int tick;
 
@@ -375,6 +376,11 @@ final class HireRuntime {
         }
     }
 
+    /** How much of one term is left, 0 to 1: renewals add terms, but refunds only cover what the first one cost. */
+    private static double termShare(Contract c, Offer o) {
+        return Math.min(1, (double) c.termLeft() / Math.max(1, o.termTicks()));
+    }
+
     private static void step(MinecraftServer s, Contract c, long dt, long now) {
         Offer o = Hiring.offer(c.offer);
         if (o == null) {
@@ -389,7 +395,7 @@ final class HireRuntime {
         boolean runs = owner != null || o.worldClock();
         if (runs) c.clock += dt;
         if (owner != null && monstersOnPeaceful(owner, o)) {
-            if (c.termEnd > 0) HireCosts.refund(owner, c.paid, (double) c.termLeft() / Math.max(1, o.termTicks()));
+            if (c.termEnd > 0) HireCosts.refund(owner, c.paid, termShare(c, o));
             end(c, "peaceful", null, "vanish");
             return;
         }
@@ -717,7 +723,7 @@ final class HireRuntime {
             FactionDef d = Factions.get(c.faction);
             if (owner != null && d != null) Factions.act(owner, d, killer == owner ? "hireling_killed" : "hireling_died");
             if (owner != null && o != null && o.refundOnDeath() > 0 && c.hiredCount > 0) {
-                double left = c.termEnd > 0 ? (double) c.termLeft() / Math.max(1, o.termTicks()) : 1;
+                double left = c.termEnd > 0 ? termShare(c, o) : 1;
                 HireCosts.refund(owner, c.paid, o.refundOnDeath() * left / c.hiredCount);
             }
             if (o != null && !c.units.isEmpty()) Hiring.addLoyalty(c, -o.loss("unit_died"));
@@ -921,7 +927,7 @@ final class HireRuntime {
                 if (Hiring.routeOn(v.offer().faction(), Hiring.ROUTE_CONTRACT_ITEM)) list.add(v);
             }
             if (list.isEmpty()) return;
-            openSession(p, Hiring.ROUTE_CONTRACT_ITEM, null, null, list);
+            openSession(p, Hiring.ROUTE_CONTRACT_ITEM, null, null, list, J.b(k, "consume", true) ? FVanilla.idOf(held.getItem()).toString() : null);
             e.setCanceled(true);
             e.setCancellationResult(InteractionResult.SUCCESS);
             return;
@@ -937,9 +943,15 @@ final class HireRuntime {
 
     /** Records what was shown so a pick in chat or on a screen hires from the same place, then shows it. */
     static void openSession(ServerPlayer p, FId route, @Nullable Entity recruiter, @Nullable BlockPos block, List<Hiring.OfferView> list) {
+        openSession(p, route, recruiter, block, list, null);
+    }
+
+    /** As above; {@code contractItem} is the item that showed these offers when a hire uses one up, else null. */
+    private static void openSession(ServerPlayer p, FId route, @Nullable Entity recruiter, @Nullable BlockPos block, List<Hiring.OfferView> list,
+                                    @Nullable String contractItem) {
         List<FId> ids = new ArrayList<>();
         for (Hiring.OfferView v : list) ids.add(v.offer().id());
-        SESSIONS.put(p.getUUID(), new Session(route, recruiter == null ? null : recruiter.getUUID(), block, ids, p.level().getGameTime() + 2400));
+        SESSIONS.put(p.getUUID(), new Session(route, recruiter == null ? null : recruiter.getUUID(), block, ids, p.level().getGameTime() + 2400, contractItem));
         Hiring.open(p, route, recruiter, block, list);
     }
 
@@ -950,11 +962,14 @@ final class HireRuntime {
         Entity recruiter = s.recruiter == null ? null : ((ServerLevel) p.level()).getEntity(s.recruiter);
         if (s.recruiter != null && (recruiter == null || recruiter.distanceToSqr(p) > 8 * 8)) return new Hiring.HireResult(null, "too far");
         if (s.block != null && s.block.distSqr(p.blockPosition()) > 8 * 8) return new Hiring.HireResult(null, "too far");
+        if (s.contractItem != null && HireCosts.count(List.of(p.getInventory()), s.contractItem) < 1) {
+            return new Hiring.HireResult(null, "needs 1 " + s.contractItem);
+        }
         Hiring.HireResult r = s.block != null ? Hiring.hireAt(p, offer, s.block, choice) : Hiring.hire(p, offer, recruiter, choice);
-        if (r.ok() && Hiring.ROUTE_CONTRACT_ITEM.equals(s.route)) {
+        if (r.ok() && s.contractItem != null) {
             ItemStack held = p.getMainHandItem();
-            JsonObject tool = held.isEmpty() ? null : Hiring.tool(FVanilla.idOf(held.getItem()));
-            if (tool != null && J.b(J.o(tool, "contract"), "consume", true)) held.shrink(1);
+            if (HireCosts.matches(held, s.contractItem)) held.shrink(1);
+            else HireCosts.remove(List.of(p.getInventory()), s.contractItem, 1, null);
         }
         if (r.ok()) SESSIONS.remove(p.getUUID());
         return r;

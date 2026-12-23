@@ -309,7 +309,7 @@
   "fundamentum.element.help.5": "Affinities: fundamentum:element_affinity data on entity types, or the same component on worn or held items (resist 0.5 halves, -1 doubles, immune cancels).",
   "fundamentum.element.help.6": "A reaction never fires inside its own chain or twice on one creature in a tick; chains stop 8 deep.",
   "fundamentum.element.help.7": "Test: /fundamentum element hit <targets> <damage type> <amount>, then /fundamentum element auras <targets>.",
-  "fundamentum.element.help.8": "The vanilla set is the datapack \"Fundamentum: vanilla elements\"; disable it like any datapack (mod/fundamentum:packs/elements_default). Schema: Fundamentum's docs/ELEMENTS.md.",
+  "fundamentum.element.help.8": "The vanilla set is the datapack \"Fundamentum: vanilla elements\"; disable it like any datapack (mod/fundamentum:datapacks/elements_default). Schema: Fundamentum's docs/ELEMENTS.md.",
   "message.fundamentum.relic_no_room": "%s needs a clear %sx%s space with room above it",
   "jei.fundamentum.relic": "A trophy of %s: its likeness floats over the base and slowly turns. Give it a redstone signal and it stops, facing the way it was placed.",
   "jei.fundamentum.relic.drops": "Dropped by %s.",

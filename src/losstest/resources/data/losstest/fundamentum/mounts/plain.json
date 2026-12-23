@@ -1,0 +1,6 @@
+{
+  "item": "minecraft:lead",
+  "entity": "minecraft:horse",
+  "invulnerable": false,
+  "death_cooldown": 0
+}
