@@ -72,6 +72,7 @@ public final class Fundamentum {
         loadTest("com.fundamentum.slots.SlotSelfTest");
         loadTest("com.fundamentum.unify.UnifySelfTest");
         loadTest("com.fundamentum.system.PlainSelfTest");
+        loadTest("com.fundamentum.system.PackOrderSelfTest");
         loadTest("com.fundamentum.multiblock.MultiblockSelfTest");
         com.fundamentum.port.FTransfer.init(modBus);
         com.fundamentum.transfer.Transfer.init();
@@ -143,6 +144,7 @@ public final class Fundamentum {
         com.fundamentum.condition.ConditionalTags.init();
         com.fundamentum.quest.QuestNpcs.init(modBus);
         loadTest("com.fundamentum.quest.QuestSelfTest");
+        loadTest("com.fundamentum.losstest.LossSelfTest");
         com.fundamentum.religion.Religion.init();
         loadTest("com.fundamentum.religion.ReligionSelfTest");
         loadTest("com.fundamentum.script.ScriptSelfTest");

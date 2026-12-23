@@ -1,0 +1,15 @@
+{
+  "name": "Test",
+  "givers": [
+    "minecraft:villager"
+  ],
+  "turn_in": false,
+  "objectives": [
+    {
+      "type": "collect",
+      "item": "minecraft:emerald",
+      "count": 3,
+      "consume": false
+    }
+  ]
+}

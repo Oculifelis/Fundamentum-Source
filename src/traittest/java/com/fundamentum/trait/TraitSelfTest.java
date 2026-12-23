@@ -804,7 +804,7 @@ public final class TraitSelfTest {
         int ok = 0;
         StringBuilder bad = new StringBuilder();
         for (String t : SPARTAN_TYPES) {
-            String path = "/packs/spartan_traits/data/fundamentum/fundamentum/weapon_types/spartan_" + t + ".json";
+            String path = "/datapacks/spartan_traits/data/fundamentum/fundamentum/weapon_types/spartan_" + t + ".json";
             try (InputStream in = TraitSelfTest.class.getResourceAsStream(path)) {
                 if (in == null) {
                     bad.append(' ').append(t).append("(missing)");

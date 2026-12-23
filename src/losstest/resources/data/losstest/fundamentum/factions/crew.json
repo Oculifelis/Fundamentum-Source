@@ -1,0 +1,16 @@
+{
+  "name": "Test Crew",
+  "members": [
+    "minecraft:vindicator"
+  ],
+  "min": -100,
+  "max": 100,
+  "start": 0,
+  "ranks": [
+    {
+      "id": "neutral",
+      "min": -100,
+      "attitude": "neutral"
+    }
+  ]
+}

@@ -37,6 +37,7 @@ public final class SystemPacks {
         add(event, "elements_default", () -> Systems.on(Systems.ELEMENTS));
         add(event, "soul_fire", () -> Systems.on(Systems.SOUL_FIRE));
         add(event, "bestiary", () -> Systems.on(Systems.BESTIARY));
+        add(event, "spartan_traits", com.fundamentum.trait.Traits::spartanLoaded);
         for (String slot : Systems.SLOTS) {
             String system = Systems.slot(slot);
             add(event, system, () -> Systems.on(system));
@@ -47,13 +48,16 @@ public final class SystemPacks {
         }
     }
 
-    /** Offers {@code packs/<name>} from Fundamentum's jar as "mod/fundamentum:packs/<name>" while {@code on} holds. */
+    /**
+     * Offers {@code datapacks/<name>} from Fundamentum's jar as "mod/fundamentum:datapacks/<name>" while {@code on} holds,
+     * at the bottom of the pack order ({@link PackOrder} says why).
+     */
     private static void add(AddPackFindersEvent event, String name, BooleanSupplier on) {
         // NeoForge builds the pack; catch the source it makes and wrap it in the switch
         List<RepositorySource> caught = new ArrayList<>();
         new AddPackFindersEvent(event.getPackType(), caught::add, event.isTrusted()).addPackFinders(
-            Identifier.fromNamespaceAndPath("fundamentum", "packs/" + name), PackType.SERVER_DATA,
-            Component.translatable("pack.fundamentum." + name), PackSource.BUILT_IN, false, Pack.Position.TOP);
+            Identifier.fromNamespaceAndPath("fundamentum", PackOrder.FOLDER + name), PackType.SERVER_DATA,
+            Component.translatable("pack.fundamentum." + name), PackSource.BUILT_IN, false, Pack.Position.BOTTOM);
         for (RepositorySource source : caught) {
             event.addRepositorySource(accept -> {
                 if (on.getAsBoolean()) source.loadPacks(accept);
