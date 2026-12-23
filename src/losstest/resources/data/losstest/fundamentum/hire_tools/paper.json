@@ -1,0 +1,6 @@
+{
+  "item": "minecraft:paper",
+  "contract": {
+    "offer": "losstest:pact"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Test",
+  "givers": [
+    "minecraft:villager"
+  ],
+  "turn_in": true,
+  "objectives": [
+    {
+      "type": "collect",
+      "item": "minecraft:diamond",
+      "count": 10
+    }
+  ]
+}

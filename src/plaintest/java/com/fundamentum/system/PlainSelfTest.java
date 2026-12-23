@@ -63,13 +63,13 @@ public final class PlainSelfTest {
 
     private static boolean packs(MinecraftServer server, boolean available) {
         for (String p : available ? server.getPackRepository().getAvailableIds() : server.getPackRepository().getSelectedIds()) {
-            if (p.startsWith("mod/fundamentum:packs/")) return true;
+            if (p.startsWith("mod/fundamentum:datapacks/")) return true;
         }
         return false;
     }
 
     private static boolean selected(MinecraftServer server, String pack) {
-        return server.getPackRepository().getSelectedIds().contains("mod/fundamentum:packs/" + pack);
+        return server.getPackRepository().getSelectedIds().contains("mod/fundamentum:datapacks/" + pack);
     }
 
     private static void tick(MinecraftServer server) {
@@ -196,7 +196,7 @@ public final class PlainSelfTest {
     private static final String QUEST = "data/plaintest/fundamentum/quests/dirt.json";
 
     private static void addQuestPack(MinecraftServer server) {
-        try (InputStream meta = PlainSelfTest.class.getResourceAsStream("/packs/bestiary/pack.mcmeta")) {
+        try (InputStream meta = PlainSelfTest.class.getResourceAsStream("/datapacks/bestiary/pack.mcmeta")) {
             Files.createDirectories(QUEST_PACK.resolve(QUEST).getParent());
             Files.write(QUEST_PACK.resolve("pack.mcmeta"), meta.readAllBytes());
             Files.writeString(QUEST_PACK.resolve(QUEST), "{\"name\": \"Dirt\", \"objectives\": [{\"type\": \"collect\", \"item\": \"minecraft:dirt\", \"count\": 1}]}");

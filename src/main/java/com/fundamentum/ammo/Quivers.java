@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  * ships no quiver of its own; other mods' items opt in (see {@link QuiverAccess}).
  */
 public final class Quivers {
-    /** Items in this tag are quivers using the standard container contents, 9 stacks. */
+    /** Items in this tag are quivers using the standard container contents: 9 stacks, or more when they hold more. */
     public static final TagKey<Item> TAG = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("fundamentum", "quivers"));
 
     private static final Map<Item, QuiverAccess> REGISTERED = new ConcurrentHashMap<>();
@@ -88,14 +88,16 @@ public final class Quivers {
         return new QuiverAccess() {
             @Override
             public int size(ItemStack quiver) {
-                return size;
+                // an item that already holds more keeps every slot, or writing it back would delete the rest
+                return Math.max(size, quiver.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).getSlots());
             }
 
             @Override
             public List<ItemStack> contents(ItemStack quiver) {
                 ItemContainerContents c = quiver.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY);
-                List<ItemStack> out = new ArrayList<>(size);
-                for (int i = 0; i < size; i++) {
+                int slots = size(quiver);
+                List<ItemStack> out = new ArrayList<>(slots);
+                for (int i = 0; i < slots; i++) {
                     out.add(i < c.getSlots() ? c.getStackInSlot(i).copy() : ItemStack.EMPTY);
                 }
                 return out;

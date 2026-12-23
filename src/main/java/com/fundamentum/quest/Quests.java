@@ -68,7 +68,7 @@ public final class Quests {
             return true;
         }
 
-        /** Runs once when the quest completes (collect takes its items here). */
+        /** Runs once when the quest completes. Collect objectives are paid together instead, see {@link #complete}. */
         default void finish(ServerPlayer player, JsonObject objective) { }
     }
 
@@ -254,16 +254,25 @@ public final class Quests {
 
     /** Re-reads polled objectives and completes the quest when all are met and it needs no hand-in. */
     static void update(ServerPlayer player, QuestDef d) {
+        refresh(player, d);
+        if (!d.turnIn() && ready(player, d.id())) complete(player, d.id());
+    }
+
+    /** Reads polled objectives as they are now. */
+    private static void refresh(ServerPlayer player, QuestDef d) {
         Active a = state(player).active().get(d.id().toString());
         if (a == null) return;
         List<Integer> p = new ArrayList<>(a.progress());
         while (p.size() < d.objectives().size()) p.add(0);
         boolean changed = false;
+        List<JsonObject> paid = paid(d);
+        int[][] share = share(player, paid);
+        int next = 0;
         for (int i = 0; i < d.objectives().size(); i++) {
             JsonObject o = d.objectives().get(i);
             Objective t = TYPES.get(o.get("type").getAsString());
             if (t == null) continue;
-            int v = t.poll(player, o);
+            int v = next < paid.size() && paid.get(next) == o ? CollectPlan.total(share[next++]) : t.poll(player, o);
             if (v >= 0) {
                 v = Math.min(v, QuestDef.count(o));
                 if (v != p.get(i)) {
@@ -273,7 +282,42 @@ public final class Quests {
             }
         }
         if (changed) PLAYER.update(player, s -> s.with(d.id().toString(), new Active(List.copyOf(p), a.started())));
-        if (!d.turnIn() && ready(player, d.id())) complete(player, d.id());
+    }
+
+    /** The collect objectives of a quest that take their items on completion. */
+    private static List<JsonObject> paid(QuestDef d) {
+        List<JsonObject> out = new ArrayList<>();
+        for (JsonObject o : d.objectives()) {
+            if (TYPES.get(o.get("type").getAsString()) == COLLECT && consumes(o)) out.add(o);
+        }
+        return out;
+    }
+
+    private static boolean consumes(JsonObject o) {
+        return !o.has("consume") || o.get("consume").getAsBoolean();
+    }
+
+    /** Which inventory slots pay for which of these collect objectives; no item pays for two. */
+    private static int[][] share(ServerPlayer p, List<JsonObject> objectives) {
+        int size = objectives.isEmpty() ? 0 : p.getInventory().getContainerSize();
+        int[] have = new int[size];
+        int[] need = new int[objectives.size()];
+        boolean[][] fits = new boolean[objectives.size()][size];
+        for (int s = 0; s < size; s++) have[s] = p.getInventory().getItem(s).getCount();
+        for (int o = 0; o < need.length; o++) {
+            need[o] = QuestDef.count(objectives.get(o));
+            for (int s = 0; s < size; s++) fits[o][s] = itemMatches(objectives.get(o), p.getInventory().getItem(s));
+        }
+        return CollectPlan.share(have, need, fits);
+    }
+
+    /** Takes the items these collect objectives need. */
+    private static void pay(ServerPlayer p, List<JsonObject> objectives) {
+        for (int[] slots : share(p, objectives)) {
+            for (int s = 0; s < slots.length; s++) {
+                if (slots[s] > 0) p.getInventory().getItem(s).shrink(slots[s]);
+            }
+        }
     }
 
     /**
@@ -309,13 +353,20 @@ public final class Quests {
         return moved;
     }
 
-    /** Finishes a quest whose objectives are met: takes collected items, gives rewards. Returns false when not ready. */
+    /**
+     * Finishes a quest whose objectives are met right now: takes collected items, gives rewards. Returns false when not
+     * ready.
+     */
     public static boolean complete(ServerPlayer player, FId quest) {
         QuestDef d = defs.get(quest);
-        if (d == null || !ready(player, quest)) return false;
+        if (d == null) return false;
+        // items may have been put away or handed in for another quest since the last look
+        refresh(player, d);
+        if (!ready(player, quest)) return false;
+        pay(player, paid(d));
         for (JsonObject o : d.objectives()) {
             Objective t = TYPES.get(o.get("type").getAsString());
-            if (t != null) t.finish(player, o);
+            if (t != null && t != COLLECT) t.finish(player, o);
         }
         PLAYER.update(player, s -> s.finished(quest.toString(), now(player)));
         Rewards.give(player, d.rewards());
@@ -574,6 +625,18 @@ public final class Quests {
         return !o.has("condition") || Conditions.test(o.get("condition"), Conditions.Context.of(e));
     }
 
+    private static final Objective COLLECT = new Objective() {
+        @Override
+        public int poll(ServerPlayer p, JsonObject o) {
+            return countItems(p, o);
+        }
+
+        @Override
+        public void finish(ServerPlayer p, JsonObject o) {
+            if (consumes(o)) pay(p, List.of(o));
+        }
+    };
+
     private static void registerBuiltins() {
         builtin("kill", new Objective() {
             @Override
@@ -601,25 +664,7 @@ public final class Quests {
                 return ctx instanceof ItemStack s && itemMatches(o, s);
             }
         });
-        builtin("collect", new Objective() {
-            @Override
-            public int poll(ServerPlayer p, JsonObject o) {
-                return countItems(p, o);
-            }
-
-            @Override
-            public void finish(ServerPlayer p, JsonObject o) {
-                if (o.has("consume") && !o.get("consume").getAsBoolean()) return;
-                int left = QuestDef.count(o);
-                for (int i = 0; i < p.getInventory().getContainerSize() && left > 0; i++) {
-                    ItemStack s = p.getInventory().getItem(i);
-                    if (!itemMatches(o, s)) continue;
-                    int take = Math.min(left, s.getCount());
-                    s.shrink(take);
-                    left -= take;
-                }
-            }
-        });
+        builtin("collect", COLLECT);
         builtin("visit", new Objective() {
             @Override
             public boolean matches(ServerPlayer p, JsonObject o, Object ctx) {

@@ -1,0 +1,18 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:tomahawks",
+    "#spartan_weaponry_unofficial:tomahawks"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.4,
+  "traits": {
+    "fundamentum:shield_breaker": 1
+  }
+}
