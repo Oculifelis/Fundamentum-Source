@@ -11,6 +11,7 @@ run-biometest*/
 run-systems2test/
 .s2w/
 run-porttest/
+run-packordertest/
 run-configtest/
 run-partytest/
 run-eventtest/

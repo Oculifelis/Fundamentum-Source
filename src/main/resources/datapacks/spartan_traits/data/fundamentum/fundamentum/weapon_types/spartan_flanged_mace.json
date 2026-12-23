@@ -1,0 +1,19 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:flanged_maces",
+    "#spartan_weaponry_unofficial:flanged_maces"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.2,
+  "traits": {
+    "fundamentum:armour_piercing": 1,
+    "fundamentum:undead_bane": 2
+  }
+}

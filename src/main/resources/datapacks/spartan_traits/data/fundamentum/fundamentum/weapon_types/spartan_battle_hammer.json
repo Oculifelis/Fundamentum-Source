@@ -1,0 +1,20 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:battle_hammers",
+    "#spartan_weaponry_unofficial:battle_hammers"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.0,
+  "traits": {
+    "fundamentum:armour_piercing": 1,
+    "fundamentum:weight": 1,
+    "fundamentum:shield_breaker": 1
+  }
+}
