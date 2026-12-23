@@ -21,6 +21,8 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import io.netty.buffer.ByteBuf;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -49,6 +51,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -57,6 +60,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -146,7 +150,8 @@ public final class Mounts {
     public static final FId RIDER_ACTION = FId.of("fundamentum", "rider_action");
     private static @Nullable ConfigValue<Integer> deathCooldownTicks;
 
-    private record Active(Entity mount, Item item, ItemStack stack, ServerPlayer player) {}
+    /** {@code gear} is what the mount came out wearing: it is part of the mount, not something to take off it. */
+    private record Active(Entity mount, Item item, ItemStack stack, ServerPlayer player, List<ItemStack> gear) {}
 
     /** Server to the rider: mount {@code id}'s fluid tag to stand on ("" for none) and whether it climbs. */
     public record Traits(int id, String walkOn, boolean climbs) {
@@ -331,7 +336,7 @@ public final class Mounts {
             mount.discard();
             return false;
         }
-        ACTIVE.put(player.getUUID(), new Active(mount, stack.getItem(), stack, player));
+        ACTIVE.put(player.getUUID(), new Active(mount, stack.getItem(), stack, player, gear(mount)));
         level.addFreshEntity(mount);
         player.startRiding(mount, true, true);
         // Vanilla would not let the rider steer this one (no stick, no saddle slot, a dolphin): Fundamentum steers it.
@@ -403,10 +408,98 @@ public final class Mounts {
             }
             FEvents.post(new Events.MountDismiss(sp, active.mount(), reason, active.stack()));
         }
+        returnArmor(active);
         if (!active.mount().isRemoved()) {
             poof(active.mount());
             active.mount().ejectPassengers();
             active.mount().discard();
+        }
+    }
+
+    /** The very stacks a freshly summoned mount wears: its saddle and body item. */
+    private static List<ItemStack> gear(Entity mount) {
+        List<ItemStack> gear = new ArrayList<>();
+        if (mount instanceof Mob mob) {
+            gear.add(mob.getItemBySlot(EquipmentSlot.SADDLE));
+        }
+        gear.add(bodyItem(mount));
+        gear.removeIf(ItemStack::isEmpty);
+        return gear;
+    }
+
+    private static ItemStack bodyItem(Entity mount) {
+        return mount instanceof Mob mob ? mob.getItemBySlot(EquipmentSlot.BODY) : ItemStack.EMPTY;
+    }
+
+    /** True for a stack some summoned mount came out wearing. */
+    private static boolean isGear(ItemStack stack) {
+        if (!stack.isEmpty()) {
+            for (Active active : ACTIVE.values()) {
+                for (ItemStack worn : active.gear()) {
+                    if (worn == stack) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Gives back armour the rider put on the mount; what it came out wearing goes away with it. */
+    private static void returnArmor(Active active) {
+        ItemStack worn = bodyItem(active.mount());
+        if (worn.isEmpty() || active.gear().stream().anyMatch(s -> s == worn)) {
+            return;
+        }
+        ItemStack back = worn.copy();
+        worn.setCount(0);
+        if (!active.player().getInventory().add(back)) {
+            active.player().drop(back, false, net.minecraft.util.Prediction.SERVER_ONLY);
+        }
+    }
+
+    /** A summoned mount's inventory screen shows its own saddle and armour but does not hand them out. */
+    private static void lockGear(PlayerContainerEvent.Open event) {
+        if (ACTIVE.isEmpty()) {
+            return;
+        }
+        List<Slot> slots = event.getContainer().slots;
+        for (int i = 0; i < slots.size(); i++) {
+            Slot slot = slots.get(i);
+            if (isGear(slot.getItem())) {
+                slots.set(i, new GearSlot(slot));
+            }
+        }
+    }
+
+    /** A slot that shows what is in {@code slot} and lets nothing in or out. */
+    private static final class GearSlot extends Slot {
+        private final Slot slot;
+
+        private GearSlot(Slot slot) {
+            super(slot.container, slot.getContainerSlot(), slot.x, slot.y);
+            this.slot = slot;
+            this.index = slot.index;
+        }
+
+        @Override
+        public ItemStack getItem() {
+            return slot.getItem();
+        }
+
+        @Override
+        public boolean isActive() {
+            return slot.isActive();
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return false;
         }
     }
 
@@ -446,6 +539,7 @@ public final class Mounts {
             }
         });
         NeoForge.EVENT_BUS.addListener(Mounts::tick);
+        NeoForge.EVENT_BUS.addListener(Mounts::lockGear);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> dismiss(e.getEntity(), "logout"));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> dismiss(e.getEntity(), "dimension"));
         NeoForge.EVENT_BUS.addListener((LivingDeathEvent e) -> {

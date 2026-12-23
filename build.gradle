@@ -299,6 +299,11 @@ neoForge {
                 systemProperty 'fundamentum.mounttest', 'true'
                 gameDirectory = project.file('run-mounttest')
             }
+            // gradlew runServer -Plosstest: items that must not be copied, kept for free or deleted (losstest/LossSelfTest), stops the server when done
+            if (project.hasProperty('losstest')) {
+                systemProperty 'fundamentum.losstest', 'true'
+                gameDirectory = project.file('run-losstest')
+            }
             // gradlew runServer -Psummontoggletest: the summon switch (summon/SummonToggleSelfTest), stops the server when done
             if (project.hasProperty('summontoggletest')) {
                 systemProperty 'fundamentum.summontoggletest', 'true'
@@ -387,6 +392,20 @@ neoForge {
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
+        }
+        // gradlew runPackOrderFresh runPackOrderAgain -Ppackordertest: a world's own datapacks win over the built-in ones, in a
+        // new world and after a restart (system/PackOrderSelfTest). runPackOrderOld does the same for a world made by 2.8.0.2,
+        // put in run-packordertest first. Each stops the server when done.
+        if (project.hasProperty('packordertest')) {
+            ['Old', 'Fresh', 'Again'].each { mode ->
+                create("packOrder${mode}") {
+                    server()
+                    programArgument '--nogui'
+                    systemProperty 'fundamentum.packorder', mode.toLowerCase()
+                    systemProperty 'fundamentum.systems', 'elements,bestiary,soul_fire,enchantments_whips,slot_hook,slot_wings'
+                    gameDirectory = project.file('run-packordertest')
+                }
+            }
         }
     }
     mods {
@@ -603,6 +622,11 @@ if (project.hasProperty('mounttest')) {
     sourceSets.main.java.srcDir 'src/mounttest/java'
     sourceSets.main.resources.srcDir 'src/mounttest/resources'
 }
+// The item loss test's code and data, only in -Plosstest runs
+if (project.hasProperty('losstest')) {
+    sourceSets.main.java.srcDir 'src/losstest/java'
+    sourceSets.main.resources.srcDir 'src/losstest/resources'
+}
 // The summon switch test's code and data, only in -Psummontoggletest runs
 if (project.hasProperty('summontoggletest')) {
     sourceSets.main.java.srcDir 'src/summontoggletest/java'
@@ -646,6 +670,15 @@ if (project.hasProperty('questtest')) {
 if (project.hasProperty('weighttest')) {
     sourceSets.main.java.srcDir 'src/weighttest/java'
     sourceSets.main.resources.srcDir 'src/weighttest/resources'
+}
+
+// The datapack order test's code, only with -Ppackordertest
+if (project.hasProperty('packordertest')) {
+    sourceSets.main.java.srcDir 'src/packordertest/java'
+    afterEvaluate {
+        tasks.named('runPackOrderFresh').configure { mustRunAfter 'runPackOrderOld' }
+        tasks.named('runPackOrderAgain').configure { mustRunAfter 'runPackOrderFresh' }
+    }
 }
 
 // The plain-install test's code and data, only in -Pplaintest runs

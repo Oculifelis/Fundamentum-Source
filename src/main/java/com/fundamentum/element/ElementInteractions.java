@@ -8,7 +8,7 @@ import net.neoforged.bus.api.IEventBus;
  * ({@link ElementReactions}), creatures and gear resist ({@link ElementAffinities}), mods hook it all through
  * {@link ElementEvents}, and {@code /fundamentum element} inspects it ({@link ElementCommand}). All of it is data; the
  * vanilla set (fire, ice, water, electric, arcane magic, shadow wither, explosions) ships as the built-in datapack
- * "Fundamentum: vanilla elements" ({@code mod/fundamentum:packs/elements_default}). The pack is offered only while the
+ * "Fundamentum: vanilla elements" ({@code mod/fundamentum:datapacks/elements_default}). The pack is offered only while the
  * elements system is on ({@link com.fundamentum.system.Systems#ELEMENTS}: the config switch, or a mod that calls on it);
  * {@link com.fundamentum.system.SystemPacks} adds it. The schema is in {@code docs/ELEMENTS.md}.
  */

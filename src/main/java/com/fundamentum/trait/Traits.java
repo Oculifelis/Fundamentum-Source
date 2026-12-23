@@ -16,11 +16,7 @@ import java.util.function.Consumer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.repository.Pack;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
@@ -34,7 +30,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -113,7 +108,6 @@ public final class Traits {
 
     public static void init(IEventBus modBus) {
         EFFECTS.register(modBus);
-        modBus.addListener(Traits::packs);
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent e) -> clearCache());
         NeoForge.EVENT_BUS.addListener(Traits::attributes);
         NeoForge.EVENT_BUS.addListener(Traits::crit);
@@ -129,13 +123,6 @@ public final class Traits {
             if (FVanilla.modLoaded(id)) return true;
         }
         return false;
-    }
-
-    private static void packs(AddPackFindersEvent event) {
-        if (spartanLoaded()) {
-            event.addPackFinders(Identifier.fromNamespaceAndPath("fundamentum", "packs/spartan_traits"), PackType.SERVER_DATA,
-                Component.translatable("pack.fundamentum.spartan_traits"), PackSource.BUILT_IN, false, Pack.Position.TOP);
-        }
     }
 
     public static void clearCache() {
