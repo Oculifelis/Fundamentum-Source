@@ -1,0 +1,18 @@
+{
+  "event": "fundamentum:shield_blocked",
+  "recipient": "defender",
+  "where": {
+    "blocked": {
+      "min": 4
+    },
+    "shield": "#eventtest:shields"
+  },
+  "conditions": {
+    "type": "server_setting",
+    "config": "eventtest:rules",
+    "key": "wind"
+  },
+  "effect": "eventtest:reserve",
+  "duration_ticks": 100,
+  "cooldown_ticks": 20
+}

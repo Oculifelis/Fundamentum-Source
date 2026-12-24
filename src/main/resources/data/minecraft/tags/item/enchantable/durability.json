@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "#fundamentum:whips",
+    "#fundamentum:shields",
+    "#fundamentum:thrown",
+    "#fundamentum:spears",
+    "#fundamentum:gauntlets",
+    "#fundamentum:flails",
+    "#fundamentum:scythes",
+    "#fundamentum:thrown_enchantable"
+  ],
+  "remove": [
+    "#fundamentum:gauntlets_no_durability"
+  ]
+}

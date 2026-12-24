@@ -1,0 +1,13 @@
+{
+  "name": "Test Guild",
+  "members": ["minecraft:vindicator"],
+  "relations": { "hiretest:bandits": "enemy" },
+  "min": -100, "max": 100, "start": 0,
+  "ranks": [
+    { "id": "hated", "min": -100, "attitude": "hostile", "price": 2 },
+    { "id": "neutral", "min": -20, "attitude": "neutral" },
+    { "id": "friendly", "min": 20, "attitude": "friendly", "price": 0.5 },
+    { "id": "honoured", "min": 60, "attitude": "defend", "price": 0.5 }
+  ],
+  "actions": { "hire": 5, "contract_done": 3, "contract_broken": -10, "hireling_died": -2, "hireling_deserted": -4 }
+}

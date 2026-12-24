@@ -1,0 +1,8 @@
+{
+  "name": "Lantern Guild",
+  "color": "#3070E0",
+  "min": -1000, "max": 1000, "start": 0,
+  "ranks": [ { "id": "recruit", "min": -1000, "attitude": "neutral" } ],
+  "membership": { "joinable": true },
+  "party": { "bar_color": "#40C060", "emblem": "minecraft:lantern" }
+}

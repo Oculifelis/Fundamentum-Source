@@ -1,0 +1,23 @@
+{
+  "colour": "#D8C890",
+  "tiers": [
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 0.5,
+        "conditions": {
+          "type": "target_unarmoured"
+        }
+      }
+    ],
+    [
+      {
+        "type": "bonus_damage",
+        "multiplier": 1.0,
+        "conditions": {
+          "type": "target_unarmoured"
+        }
+      }
+    ]
+  ]
+}

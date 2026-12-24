@@ -1,0 +1,18 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:javelins",
+    "#spartan_weaponry_unofficial:javelins"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 1.2,
+  "traits": {
+    "fundamentum:piercing": 1
+  }
+}

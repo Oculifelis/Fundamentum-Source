@@ -1,0 +1,7 @@
+{
+  "items": "minecraft:emerald",
+  "remove": [
+    "traittest:t_heal"
+  ],
+  "priority": 5
+}

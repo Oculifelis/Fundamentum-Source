@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "thaumaturge" }
+  ],
+  "values": {
+    "fundamentum:guide_book": [
+      { "aspect": "thaumaturge:cognitio", "amount": 8 },
+      { "aspect": "thaumaturge:ordo", "amount": 2 }
+    ],
+    "fundamentum:boss_bag": [
+      { "aspect": "thaumaturge:desiderium", "amount": 10 },
+      { "aspect": "thaumaturge:vacuos", "amount": 5 },
+      { "aspect": "thaumaturge:bestia", "amount": 2 }
+    ],
+    "fundamentum:relic": [
+      { "aspect": "thaumaturge:praecantatio", "amount": 8 },
+      { "aspect": "thaumaturge:desiderium", "amount": 8 },
+      { "aspect": "thaumaturge:cognitio", "amount": 3 }
+    ]
+  }
+}

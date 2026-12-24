@@ -1,0 +1,14 @@
+{
+  "layers": [
+    ["ICI", "I.I", "IIG"],
+    ["L L", " F ", "LLL"]
+  ],
+  "key": {
+    "I": "minecraft:iron_block",
+    "C": "minecraft:crafting_table",
+    "G": {"block": "minecraft:gold_block", "socket": true, "role": "arc_electrode", "tier": {"min": 2}},
+    "L": "#minecraft:logs",
+    "F": {"block": "minecraft:furnace", "state": {"facing": "north"}, "role": "heater"}
+  },
+  "controller": "C"
+}

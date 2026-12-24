@@ -1,0 +1,6 @@
+{
+  "items": "minecraft:stone_sword",
+  "traits": {
+    "traittest:t_bonus": 1
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "needs_mod": [
+    "spartanweaponry",
+    "spartan_weaponry_unofficial"
+  ],
+  "items": [
+    "#spartanweaponry:warhammers",
+    "#spartan_weaponry_unofficial:warhammers"
+  ],
+  "skip_classes": [
+    "org.xiyu.spartanweaponryunofficial.api.IWeaponTraitContainer",
+    "com.oblivioussp.spartanweaponry.api.IWeaponTraitContainer"
+  ],
+  "attack_speed": 0.8,
+  "traits": {
+    "fundamentum:armour_piercing": 2,
+    "fundamentum:weight": 2,
+    "fundamentum:two_handed": 1
+  }
+}

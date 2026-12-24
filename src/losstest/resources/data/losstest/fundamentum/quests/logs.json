@@ -1,0 +1,19 @@
+{
+  "name": "Test",
+  "givers": [
+    "minecraft:villager"
+  ],
+  "turn_in": true,
+  "objectives": [
+    {
+      "type": "collect",
+      "item": "#minecraft:logs",
+      "count": 10
+    },
+    {
+      "type": "collect",
+      "item": "minecraft:oak_log",
+      "count": 10
+    }
+  ]
+}

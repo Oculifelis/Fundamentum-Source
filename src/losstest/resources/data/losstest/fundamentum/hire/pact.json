@@ -1,0 +1,34 @@
+{
+  "faction": "losstest:crew",
+  "name": "Pact",
+  "units": [
+    {
+      "entity": "minecraft:vindicator",
+      "count": 2
+    }
+  ],
+  "cost": {
+    "items": [
+      {
+        "id": "minecraft:emerald",
+        "count": 4
+      }
+    ]
+  },
+  "contract": {
+    "term_days": 1,
+    "renew": {
+      "cost": {
+        "items": [
+          {
+            "id": "minecraft:emerald",
+            "count": 1
+          }
+        ]
+      }
+    }
+  },
+  "on_death": {
+    "refund": 1
+  }
+}
