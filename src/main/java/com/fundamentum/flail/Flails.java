@@ -8,6 +8,7 @@ import com.fundamentum.compat.MeleeDriver;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
 import com.fundamentum.trigger.Triggers;
+import com.fundamentum.weapon.ClaimCheck;
 import com.fundamentum.whip.WhipTargets;
 import com.fundamentum.whip.WhipVec;
 import com.fundamentum.whip.Whips;
@@ -447,6 +448,9 @@ public final class Flails {
                         continue;
                     }
                     s.lastHit.put(key, now);
+                    if (!ClaimCheck.mayHit(player, living)) {
+                        continue;
+                    }
                     hit(player, stack, s, living, c, h, chain, speed, vec(sim.points[h][i].sub(sim.points[h][Math.max(0, i - 1)])));
                 }
             }
@@ -607,7 +611,7 @@ public final class Flails {
             }
             Vec3 off = living.position().subtract(at);
             double dist = off.horizontalDistance();
-            if (dist > radius || Math.abs(off.y) > 2.5) {
+            if (dist > radius || Math.abs(off.y) > 2.5 || !ClaimCheck.mayHit(player, living)) {
                 continue;
             }
             float amount = (float) (slam.damage() * strength * (1.0 - 0.5 * dist / radius));

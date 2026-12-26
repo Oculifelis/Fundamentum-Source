@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:blaze_rod",
+  "physics": "links",
+  "material": "fundamentum:iron",
+  "kind": "fundamentum:multi",
+  "damage": 5
+}
