@@ -2,6 +2,7 @@ package com.fundamentum.spear;
 
 import com.fundamentum.enchant.FEnchantments;
 import com.fundamentum.enchant.WeaponHook;
+import com.fundamentum.weapon.ClaimCheck;
 import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -81,6 +82,11 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
     protected void onHitEntity(EntityHitResult hit) {
         Entity target = hit.getEntity();
         Entity owner = this.getOwner();
+        if (!ClaimCheck.mayHit(owner, target)) {
+            // claimed or protected: left alone, and the spear flies on through it
+            this.spared.settle(target.getId(), true);
+            return;
+        }
         DamageSource source = this.damageSources().trident(this, owner == null ? this : owner);
         float damage = (float) this.spearDamage;
         if (target instanceof LivingEntity living) {

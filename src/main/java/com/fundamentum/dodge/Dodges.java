@@ -10,6 +10,7 @@ import com.fundamentum.port.FLife;
 import com.fundamentum.port.FNet;
 import com.fundamentum.port.FStreamCodec;
 import com.fundamentum.port.FVanilla;
+import com.fundamentum.weapon.ClaimCheck;
 import com.google.gson.JsonElement;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -370,7 +371,7 @@ public final class Dodges {
         if (power <= 0 && push <= 0) return;
         AABB box = p.getBoundingBox().expandTowards(t.vx, t.vy, t.vz).inflate(t.style.impactReach());
         for (Entity e : p.level().getEntities(p, box, x -> x instanceof LivingEntity le && le.isAlive() && !x.isSpectator())) {
-            if (!t.bumped.add(e.getId())) continue;
+            if (!t.bumped.add(e.getId()) || !ClaimCheck.mayHit(p, e)) continue;
             LivingEntity le = (LivingEntity) e;
             if (power > 0) FVanilla.hurt(le, p.damageSources().playerAttack(p), (float) power);
             double h = Math.sqrt(t.vx * t.vx + t.vz * t.vz);

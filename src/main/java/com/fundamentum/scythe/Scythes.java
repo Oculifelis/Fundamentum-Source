@@ -8,6 +8,7 @@ import com.fundamentum.compat.MeleeDriver;
 import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
 import com.fundamentum.flail.Flails;
+import com.fundamentum.weapon.ClaimCheck;
 import com.fundamentum.whip.WhipTargets;
 import com.fundamentum.whip.WhipVec;
 import java.util.ArrayList;
@@ -193,7 +194,8 @@ public final class Scythes {
         WhipVec eye = vec(player.getEyePosition()), look = vec(player.getLookAngle());
         double range = r.range() * sweep(player, stack, "reap_pull", r.range());
         for (LivingEntity t : around(player, range)) {
-            if (!ScytheMath.inArc(eye, look, vec(t.getBoundingBox().getCenter()), range, r.arc()) || !seen(player, t)) {
+            if (!ScytheMath.inArc(eye, look, vec(t.getBoundingBox().getCenter()), range, r.arc()) || !seen(player, t)
+                || !ClaimCheck.mayHit(player, t)) {
                 continue;
             }
             double resist = 1.0 - t.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
@@ -258,7 +260,7 @@ public final class Scythes {
             for (Entity e : level.getEntities(player, new AABB(c, c).inflate(half, 1.0, half))) {
                 Entity whole = WhipTargets.whole(e);
                 if (!(whole instanceof LivingEntity t) || !t.isAlive() || whole == player || WhipTargets.spared(player, whole)
-                    || !w.hit().add(t.getId())) {
+                    || w.hit().contains(t.getId()) || !ClaimCheck.mayHit(player, t) || !w.hit().add(t.getId())) {
                     continue;
                 }
                 hit(player, w.stack(), w.spec(), t, cw.damage(), "crescent_wave");
@@ -305,7 +307,7 @@ public final class Scythes {
             double mult = ScytheMath.whirl(w, s.whirlTicks);
             double radius = w.radius() * sweep(player, stack, "whirl", w.radius());
             for (LivingEntity t : around(player, radius)) {
-                if (seen(player, t)) {
+                if (seen(player, t) && ClaimCheck.mayHit(player, t)) {
                     hit(player, stack, spec, t, mult, "whirl");
                 }
             }
@@ -434,7 +436,7 @@ public final class Scythes {
 
     /** When no combat mod plays the left click: a second left click soon after the first is the backswing, a sweep across the arc. */
     private static void attack(AttackEntityEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !MeleeDriver.fallback(player.getMainHandItem())) {
+        if (ClaimCheck.asking() || !(event.getEntity() instanceof ServerPlayer player) || !MeleeDriver.fallback(player.getMainHandItem())) {
             return;
         }
         ItemStack stack = player.getMainHandItem();
@@ -467,7 +469,7 @@ public final class Scythes {
         double reach = spec.reach * sweep(player, stack, "backswing", spec.reach);
         for (LivingEntity t : around(player, reach + 1)) {
             if (ScytheMath.inArc(eye, look, vec(t.getBoundingBox().getCenter()), reach + t.getBbWidth() * 0.5, spec.backswing.arc())
-                && seen(player, t)) {
+                && seen(player, t) && ClaimCheck.mayHit(player, t)) {
                 hit(player, stack, spec, t, spec.backswing.damage(), "backswing");
                 n++;
             }

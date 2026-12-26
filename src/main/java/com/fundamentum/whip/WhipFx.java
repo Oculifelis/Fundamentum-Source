@@ -1,6 +1,7 @@
 package com.fundamentum.whip;
 
 import com.fundamentum.net.Net;
+import com.fundamentum.weapon.ClaimCheck;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.ArrayList;
@@ -188,7 +189,8 @@ public final class WhipFx {
         AABB box = new AABB(b.pos, to).inflate(b.spec.size() * 0.5 + 0.2);
         for (Entity e : b.level.getEntities(b.owner, box)) {
             Entity whole = WhipTargets.whole(e);
-            if (whole instanceof LivingEntity l && WhipTargets.touchable(b.owner, whole) && !WhipTargets.spared(b.owner, whole)) {
+            if (whole instanceof LivingEntity l && WhipTargets.touchable(b.owner, whole) && !WhipTargets.spared(b.owner, whole)
+                && ClaimCheck.mayHit(b.owner, whole)) {
                 if (b.spec.damage() > 0 && l.hurt(b.source, b.spec.damage())) {
                     b.owner.setLastHurtMob(l);
                 }

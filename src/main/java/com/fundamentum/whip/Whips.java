@@ -20,6 +20,7 @@
 package com.fundamentum.whip;
 
 import com.fundamentum.net.Net;
+import com.fundamentum.weapon.ClaimCheck;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.simple.SimpleChannel;
 import com.fundamentum.data.DataTable;
@@ -210,6 +211,8 @@ public final class Whips {
         final ResourceLocation item;
         final WhipSwing swing;
         final Set<UUID> hit = new HashSet<>();
+        /** What a land claim or spawn protection kept this swing off: asked once a swing, and never one of its targets. */
+        final Set<UUID> refused = new HashSet<>();
         Vec3 hand;
         // Per strand (1.22.1): each strand of a many-stranded whip cracks and strikes on its own.
         final boolean[] cracked, struck;
@@ -398,7 +401,8 @@ public final class Whips {
             for (Entity e : near) {
                 Entity whole = WhipTargets.whole(e);
                 AABB box = atLeastWide(e.getBoundingBox());
-                if (a.stopped || a.hit.contains(whole.getUUID()) || box.maxX < swept[0] || box.minX > swept[3] || box.maxY < swept[1]
+                if (a.stopped || a.hit.contains(whole.getUUID()) || a.refused.contains(whole.getUUID())
+                    || box.maxX < swept[0] || box.minX > swept[3] || box.maxY < swept[1]
                     || box.minY > swept[4] || box.maxZ < swept[2] || box.minZ > swept[5]) {
                     continue;
                 }
@@ -438,6 +442,13 @@ public final class Whips {
             }
             return;
         }
+        if (!ClaimCheck.mayHit(player, touched)) {
+            a.refused.add(whole.getUUID());
+            if (trace != null) {
+                trace.accept(whole.getType().toShortString() + " not hit: claimed or protected");
+            }
+            return;
+        }
         WhipTuning t = tuning(player, a.whip);
         a.hit.add(whole.getUUID());
         int index = a.hit.size() - 1;
@@ -454,6 +465,10 @@ public final class Whips {
             a.whip.hooks.tipHit(hit);
         }
         if (hit.cancelled()) {
+            return;
+        }
+        // As a left click does: a painting or item frame breaks in here, and an interaction entity takes the hit.
+        if (!(whole instanceof LivingEntity) && touched.skipAttackInteraction(player)) {
             return;
         }
         ServerLevel level = player.serverLevel();

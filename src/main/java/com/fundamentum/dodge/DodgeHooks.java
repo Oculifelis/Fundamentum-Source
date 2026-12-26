@@ -1,6 +1,7 @@
 package com.fundamentum.dodge;
 
 import com.fundamentum.port.FId;
+import com.fundamentum.weapon.ClaimCheck;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,7 +34,7 @@ final class DodgeHooks {
     }
 
     private static void attack(AttackEntityEvent event) {
-        if (!event.getEntity().level().isClientSide() && Dodges.locked(event.getEntity())) event.setCanceled(true);
+        if (!ClaimCheck.asking() && !event.getEntity().level().isClientSide() && Dodges.locked(event.getEntity())) event.setCanceled(true);
     }
 
     private static void playerTick(TickEvent.PlayerTickEvent event) {

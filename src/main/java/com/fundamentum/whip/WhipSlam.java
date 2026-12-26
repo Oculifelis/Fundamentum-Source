@@ -1,6 +1,7 @@
 package com.fundamentum.whip;
 
 import com.fundamentum.net.Net;
+import com.fundamentum.weapon.ClaimCheck;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.ArrayList;
@@ -108,7 +109,7 @@ public final class WhipSlam {
             }
             Vec3 off = living.position().subtract(at);
             double dist = Math.sqrt(off.x * off.x + off.z * off.z);
-            if (dist > radius || Math.abs(off.y) > 2.5) {
+            if (dist > radius || Math.abs(off.y) > 2.5 || !ClaimCheck.mayHit(player, living)) {
                 continue;
             }
             float amount = (float) (s.damage() * strength * (1.0 - 0.5 * dist / radius));

@@ -226,6 +226,11 @@ minecraft {
                 property 'fundamentum.losstest', 'true'
                 workingDirectory project.file('run-losstest')
             }
+            // gradlew runServer -Pclaimtest: whips, throws and sweeps ask land claims (claimtest/ClaimSelfTest), stops the server when done
+            if (project.hasProperty('claimtest')) {
+                property 'fundamentum.claimtest', 'true'
+                workingDirectory project.file('run-claimtest')
+            }
             // gradlew runServer -Psummontoggletest: the summon switch (summon/SummonToggleSelfTest), stops the server when done
             if (project.hasProperty('summontoggletest')) {
                 property 'fundamentum.summontoggletest', 'true'
@@ -641,6 +646,11 @@ if (project.hasProperty('mounttest')) {
 if (project.hasProperty('losstest')) {
     sourceSets.main.java.srcDir 'src/losstest/java'
     sourceSets.main.resources.srcDir 'src/losstest/resources'
+}
+// The claim test's code and data, only in -Pclaimtest runs
+if (project.hasProperty('claimtest')) {
+    sourceSets.main.java.srcDir 'src/claimtest/java'
+    sourceSets.main.resources.srcDir 'src/claimtest/resources'
 }
 // The summon switch test's code and data, only in -Psummontoggletest runs
 if (project.hasProperty('summontoggletest')) {
