@@ -143,6 +143,7 @@ public final class Fundamentum {
         com.fundamentum.quest.QuestNpcs.init(modBus);
         loadTest("com.fundamentum.quest.QuestSelfTest");
         loadTest("com.fundamentum.losstest.LossSelfTest");
+        loadTest("com.fundamentum.claimtest.ClaimSelfTest");
         com.fundamentum.religion.Religion.init();
         loadTest("com.fundamentum.religion.ReligionSelfTest");
         com.fundamentum.spear.Spears.init(modBus);

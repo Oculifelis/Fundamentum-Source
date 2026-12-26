@@ -98,12 +98,15 @@ public final class WhipTargets {
         return entity instanceof PartEntity<?> part && part.getParent() != null ? part.getParent() : entity;
     }
 
-    /** Can a cord touch this at all: alive, not the owner, and something a melee attack could hit. */
+    /**
+     * Can a cord touch this at all: alive, not the owner, and something a melee attack could hit. Only a look, asked about
+     * everything near the cord: {@code skipAttackInteraction} breaks paintings and empties item frames, so the hit asks it.
+     */
     static boolean touchable(ServerPlayer owner, Entity e) {
         if (e == owner || e.isRemoved() || e.isSpectator() || !e.isAlive()) {
             return false;
         }
-        return e instanceof LivingEntity || e instanceof PartEntity<?> || e.isPickable() && e.isAttackable() && !e.skipAttackInteraction(owner);
+        return e instanceof LivingEntity || e instanceof PartEntity<?> || e.isPickable() && e.isAttackable();
     }
 
     private WhipTargets() {}

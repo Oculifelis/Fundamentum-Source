@@ -11,6 +11,7 @@ import com.fundamentum.data.DataTable;
 import com.fundamentum.data.DataTables;
 import com.fundamentum.damage.DamageClasses;
 import com.fundamentum.pose.Poses;
+import com.fundamentum.weapon.ClaimCheck;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
@@ -367,6 +368,9 @@ public final class Gauntlets {
 
     // ------------------------------------------------------------------------------------------------ punches
     private static void attack(AttackEntityEvent e) {
+        if (ClaimCheck.asking()) {
+            return;
+        }
         Player player = e.getEntity();
         if (player.level().isClientSide() || !(e.getTarget() instanceof LivingEntity target)) {
             return;
@@ -531,7 +535,7 @@ public final class Gauntlets {
         for (LivingEntity other : level.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(r))) {
             if (other == player || other == target || !other.isAlive() || other.distanceToSqr(target) > r * r
                 || other.isAlliedTo(player) || other instanceof OwnableEntity o && o.getOwner() == player
-                || other instanceof Player op && !player.canHarmPlayer(op)) {
+                || other instanceof Player op && !player.canHarmPlayer(op) || !ClaimCheck.mayHit(player, other)) {
                 continue;
             }
             if (amount > 0) {
