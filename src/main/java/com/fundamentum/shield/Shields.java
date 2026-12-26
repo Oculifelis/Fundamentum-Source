@@ -11,6 +11,7 @@ import com.fundamentum.enchant.WeaponHook;
 import com.fundamentum.thrown.ThrownStats;
 import com.fundamentum.thrown.ThrownWeapon;
 import com.fundamentum.thrown.ThrownWeapons;
+import com.fundamentum.weapon.ClaimCheck;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -432,6 +433,9 @@ public final class Shields {
             double nz = Math.max(box.minZ, Math.min(eye.z, box.maxZ));
             Vec3 aim = box.getCenter().subtract(eye);
             if (!bash.inCone(nx - eye.x, ny - eye.y, nz - eye.z, look.x, look.y, look.z) && !bash.inCone(aim.x, aim.y, aim.z, look.x, look.y, look.z)) {
+                continue;
+            }
+            if (!ClaimCheck.mayHit(user, target)) {
                 continue;
             }
             WeaponHook h = FEnchantments.fire(new WeaponHook("on_bash", level, user, stack, target).damage((float) bash.damage())
