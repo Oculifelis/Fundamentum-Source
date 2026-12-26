@@ -6,6 +6,7 @@ import com.fundamentum.enchant.WeaponHook;
 import com.fundamentum.event.Events;
 import com.fundamentum.event.FEvents;
 import com.fundamentum.port.FId;
+import com.fundamentum.weapon.ClaimCheck;
 import com.fundamentum.whip.WhipVec;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -216,6 +217,9 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         }
         hit.add(target.getId());
         Entity owner = getOwner();
+        if (!ClaimCheck.mayHit(owner, target)) {
+            return; // claimed or protected: it flies on through
+        }
         DamageSource source = damageSources().thrown(this, owner == null ? this : owner);
         ItemStack weapon = getItem();
         float damage = EnchantmentHelper.modifyDamage(level, weapon, target, source, (float) flight.hitDamage());

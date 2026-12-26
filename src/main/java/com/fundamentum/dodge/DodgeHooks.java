@@ -1,6 +1,7 @@
 package com.fundamentum.dodge;
 
 import com.fundamentum.port.FId;
+import com.fundamentum.weapon.ClaimCheck;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Pose;
@@ -25,7 +26,7 @@ final class DodgeHooks {
     }
 
     private static void attack(AttackEntityEvent event) {
-        if (!event.getEntity().level().isClientSide() && Dodges.locked(event.getEntity())) event.setCanceled(true);
+        if (!ClaimCheck.asking() && !event.getEntity().level().isClientSide() && Dodges.locked(event.getEntity())) event.setCanceled(true);
     }
 
     static FId typeId(DamageSource src) {
