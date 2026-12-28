@@ -29,7 +29,7 @@ public record MusicContext(FId dimension, FId biome, Predicate<FId> biomeTag, Se
         Level level = player.level();
         BlockPos pos = player.blockPosition();
         Holder<Biome> biome = level.getBiome(pos);
-        Weather w = level.isThundering() ? Weather.THUNDER : level.isRaining() ? Weather.RAIN : Weather.CLEAR;
+        Weather w = LocalStorms.isThunderingAt(level, pos) ? Weather.THUNDER : level.isRaining() ? Weather.RAIN : Weather.CLEAR;
         Season season = Seasons.current(level);
         return new MusicContext(FClimate.dimensionId(level), FClimate.biomeId(biome), tag -> biome.is(FTags.biome(tag)),
             structures, FTime.dayTime(level), w, season == null ? null : season.id(), bossFight, bossType, combat);

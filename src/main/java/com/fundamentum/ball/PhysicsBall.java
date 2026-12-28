@@ -1,5 +1,6 @@
 package com.fundamentum.ball;
 
+import com.fundamentum.weapon.ClaimCheck;
 import com.fundamentum.whip.WhipVec;
 import java.util.List;
 import java.util.UUID;
@@ -253,7 +254,7 @@ public class PhysicsBall extends Entity {
             setLastHitter(body);
         } else {
             speed = this.sim.bounceOff(n, bodyVel, d.body().bounciness(), d.body().push(), d);
-            if (speed > 0 && d.body().knock() > 0) {
+            if (speed > 0 && d.body().knock() > 0 && ClaimCheck.mayTouch(lastHitter(), body)) {
                 body.push(mc(n.scale(-d.body().knock() * speed * d.mass())));
                 body.syncVelocity = true;
             }

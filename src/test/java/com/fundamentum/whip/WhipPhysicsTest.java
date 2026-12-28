@@ -391,4 +391,35 @@ class WhipPhysicsTest {
         assertTrue(worst < jump * 0.5, "the tip's speed changed by " + worst + " in a tick; the old jump changed it by " + jump);
         assertEquals(t.length() * idleLength, len, 0.05);
     }
+
+    /** A coiled cord runs out into the swing over its windup; it used to be at full length in the first frame. */
+    @Test
+    void drawnCordRunsOutFromTheCoil() {
+        WhipTuning t = WhipTuning.DEFAULT;
+        WhipVec[] coil = new WhipVec[43];
+        for (int i = 0; i < coil.length; i++) {
+            double a = 2 * Math.PI * i / 14;
+            coil[i] = new WhipVec(0, -0.17 * (1 - Math.cos(a)), 0.15 * Math.sin(a));
+        }
+        WhipSwing swing = new WhipSwing(t, LOOK, 1);
+        swing.start(HAND);
+        WhipVec last = WhipFurl.sample(coil, 1);
+        double coilToCord = last.distanceTo(swing.cords[0].tip().sub(HAND));
+        double most = 0;
+        WhipVec was = swing.cords[0].tip();
+        for (int age = 0; age <= t.windupTicks(); age++) {
+            WhipVec now = swing.cords[0].tip();
+            for (int f = 0; f < 5; f++) {
+                float pt = f / 5.0F;
+                WhipVec tip = WhipFurl.sample(coil, 1).lerp(was.lerp(now, pt).sub(HAND), WhipFurl.out(age, pt, WhipFurl.ticks(t)));
+                most = Math.max(most, tip.distanceTo(last));
+                last = tip;
+            }
+            was = now;
+            swing.tick(HAND, HAND, (k, cord, tick, dt) -> {});
+        }
+        assertTrue(coilToCord > 3.0, "the change the easing has to cover: " + coilToCord);
+        assertTrue(most < coilToCord / 5, "no frame moves the tip far: " + most + " of " + coilToCord);
+        assertEquals(1.0, WhipFurl.out(t.windupTicks() + 1, 0, WhipFurl.ticks(t)), 1.0E-9, "the swing's own shape by the stroke");
+    }
 }
