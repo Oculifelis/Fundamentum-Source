@@ -1,0 +1,9 @@
+{
+  "item": "minecraft:golden_hoe",
+  "damage": 7,
+  "moves": {
+    "reap_pull": {
+      "damage": 0
+    }
+  }
+}
