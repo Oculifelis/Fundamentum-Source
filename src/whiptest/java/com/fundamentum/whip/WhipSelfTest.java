@@ -308,8 +308,9 @@ final class WhipSelfTest {
                 "health 20.0 -> " + hp);
             target.discard();
             enchanting(level);
+            nineLooks();
             long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
-            LOG.info("WHIPTEST DONE {}/{} (swing ends {})", passed, RUNS + 3, ENDS);
+            LOG.info("WHIPTEST DONE {}/{} (swing ends {})", passed, RUNS + 4, ENDS);
             level.setChunkForced(0, 0, false);
             server.halt(false);
             extra = 2;
@@ -354,6 +355,21 @@ final class WhipSelfTest {
             missing.append(" table");
         }
         report("the whip takes Unbreaking and Mending", missing.length() == 0, missing.length() == 0 ? "anvil and table" : "missing" + missing);
+    }
+
+    /** The swing packet carries an aim for each strand of a whip with the most strands. */
+    private static void nineLooks() {
+        List<org.joml.Vector3fc> looks = new java.util.ArrayList<>();
+        for (int i = 0; i < WhipTuning.MAX_STRANDS; i++) looks.add(new org.joml.Vector3f(i, 0, 1));
+        var buf = io.netty.buffer.Unpooled.buffer();
+        String got;
+        try {
+            Whips.SwingPayload.STREAM_CODEC.encode(buf, new Whips.SwingPayload(1, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("fundamentum", "example_whip"), looks, 1));
+            got = Whips.SwingPayload.STREAM_CODEC.decode(buf).looks().size() + " looks";
+        } catch (RuntimeException e) {
+            got = e.toString();
+        }
+        report("a nine-strand swing survives its packet", got.equals("9 looks"), got);
     }
 
     private static void report(Case c, boolean pass, String detail) {

@@ -373,7 +373,8 @@ public final class Dodges {
         for (Entity e : p.level().getEntities(p, box, x -> x instanceof LivingEntity le && le.isAlive() && !x.isSpectator())) {
             if (!t.bumped.add(e.getId()) || !ClaimCheck.mayHit(p, e)) continue;
             LivingEntity le = (LivingEntity) e;
-            if (power > 0) FVanilla.hurt(le, p.damageSources().playerAttack(p), (float) power);
+            if (!(power > 0 ? ClaimCheck.strike(le, p.damageSources().playerAttack(p), (float) power, () -> { })
+                : ClaimCheck.touch(p, le, () -> { })).allowed()) continue;
             double h = Math.sqrt(t.vx * t.vx + t.vz * t.vz);
             if (push > 0 && h > 1e-4) le.knockback(push * t.style.impactKnockback(), -t.vx / h, -t.vz / h);
         }

@@ -88,13 +88,15 @@ public final class Scythes {
     private static final class State {
         boolean whirling;
         int whirlTicks;
+        /** The scythe that is whirling, for the cooldown when the hand no longer holds it. */
+        @Nullable ScytheSpec whirlSpec;
         final Map<String, Long> ready = new HashMap<>();
         int souls;
         long soulsUntil;
         long lastAttack = Long.MIN_VALUE / 2;
     }
 
-    private record Wave(ServerPlayer player, ItemStack stack, ScytheSpec spec, WhipVec start, WhipVec dir, Set<Integer> hit, int[] tick) {}
+    private record Wave(ServerPlayer player, ServerLevel level, ItemStack stack, ScytheSpec spec, WhipVec start, WhipVec dir, Set<Integer> hit, int[] tick) {}
 
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
     private static final List<Wave> WAVES = new ArrayList<>();
@@ -139,11 +141,12 @@ public final class Scythes {
         State s = state(player);
         if (!down) {
             if (s.whirling) {
-                stopWhirl(player, s, spec);
+                stopWhirl(player, s);
             }
             return;
         }
-        if (spec == null) {
+        // The dead and spectators can let go, not start a move.
+        if (spec == null || !player.isAlive() || player.isSpectator()) {
             return;
         }
         String move = spec.moveOn(sneak ? "sneak_use" : "use");
@@ -154,6 +157,7 @@ public final class Scythes {
             case "whirl" -> {
                 s.whirling = true;
                 s.whirlTicks = 0;
+                s.whirlSpec = spec;
                 AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
                 if (speed != null && spec.whirl.slow() > 0) {
                     speed.removeModifier(WHIRL_SLOW);
@@ -179,8 +183,10 @@ public final class Scythes {
         s.ready.put(move, player.serverLevel().getGameTime() + ticks);
     }
 
-    private static void stopWhirl(ServerPlayer player, State s, @Nullable ScytheSpec spec) {
+    private static void stopWhirl(ServerPlayer player, State s) {
+        ScytheSpec spec = s.whirlSpec;
         s.whirling = false;
+        s.whirlSpec = null;
         AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
             speed.removeModifier(WHIRL_SLOW);
@@ -203,8 +209,9 @@ public final class Scythes {
             double resist = 1.0 - t.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
             WhipVec v = ScytheMath.pull(vec(player.position()), vec(t.position()), r.pull(), r.range()).scale(resist);
             // The cut first: its knockback would push the target back out and undo the pull.
-            if (r.damage() > 0) {
-                hit(player, stack, spec, t, r.damage(), "reap_pull");
+            // No pull where a claim refuses the cut, or refuses the touch when there is no cut.
+            if (!(r.damage() > 0 ? hit(player, stack, spec, t, r.damage(), "reap_pull") : ClaimCheck.touch(player, t, () -> { })).allowed()) {
+                continue;
             }
             t.setDeltaMovement(v.x(), v.y(), v.z());
             t.hurtMarked = true;
@@ -221,7 +228,7 @@ public final class Scythes {
         WhipVec start = vec(player.getEyePosition().add(0, -0.4, 0)).addScaled(look, 0.8);
         ScytheHooks h = hooksOf(stack);
         if (h == null || !h.crescentWave(player, stack, spec, new Vec3(start.x(), start.y(), start.z()), new Vec3(look.x(), look.y(), look.z()))) {
-            WAVES.add(new Wave(player, stack.copy(), spec, start, look, new HashSet<>(), new int[1]));
+            WAVES.add(new Wave(player, player.serverLevel(), stack.copy(), spec, start, look, new HashSet<>(), new int[1]));
         }
         player.swing(InteractionHand.MAIN_HAND, true);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.0F,
@@ -235,13 +242,14 @@ public final class Scythes {
             Wave w = it.next();
             ScytheSpec.CrescentWave cw = w.spec().crescentWave;
             int tick = ++w.tick()[0];
-            WhipVec at = ScytheMath.wave(cw, w.start(), w.dir(), tick);
+            WhipVec at = cw == null ? null : ScytheMath.wave(cw, w.start(), w.dir(), tick);
             ServerPlayer player = w.player();
-            if (at == null || player.isRemoved() || cw == null) {
+            ServerLevel level = w.level();
+            // It stays behind when its player changes dimension, and ends there.
+            if (at == null || player.isRemoved() || player.serverLevel() != level) {
                 it.remove();
                 continue;
             }
-            ServerLevel level = player.serverLevel();
             Vec3 c = new Vec3(at.x(), at.y(), at.z());
             BlockPos pos = BlockPos.containing(c);
             if (!level.isLoaded(pos) || !level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
@@ -294,11 +302,12 @@ public final class Scythes {
         if (!s.whirling) {
             return;
         }
-        if (spec == null || spec.whirl == null) {
-            stopWhirl(player, s, null);
+        if (spec == null || spec.whirl == null || !player.isAlive() || player.isSpectator()) {
+            stopWhirl(player, s);
             return;
         }
         ScytheSpec.Whirl w = spec.whirl;
+        s.whirlSpec = spec;
         s.whirlTicks++;
         ServerLevel level = player.serverLevel();
         if (s.whirlTicks % 4 == 0) {
@@ -318,7 +327,7 @@ public final class Scythes {
                 player.getZ() + Math.sin(a) * w.radius() * 0.6, 1, 0, 0, 0, 0);
         }
         if (w.maxTicks() > 0 && s.whirlTicks >= w.maxTicks()) {
-            stopWhirl(player, s, spec);
+            stopWhirl(player, s);
         }
     }
 
@@ -353,30 +362,32 @@ public final class Scythes {
      * One of the scythe's own hits by {@code move}, for {@code mult} times its damage (souls on top). on_scythe_hit
      * listeners get the move as the hook's mode only for the crescent wave (the others leave it empty, as before).
      */
-    private static void hit(ServerPlayer player, ItemStack stack, ScytheSpec spec, LivingEntity t, double mult, String move) {
+    private static ClaimCheck.Answer hit(ServerPlayer player, ItemStack stack, ScytheSpec spec, LivingEntity t, double mult, String move) {
         ServerLevel level = player.serverLevel();
         double amount = spec.damage * mult;
         if (spec.harvestSouls != null) {
             amount *= ScytheMath.souls(spec.harvestSouls, souls(player));
         }
-        amount = FEnchantments.fire(new WeaponHook("on_scythe_hit", level, player, stack, t).damage((float) amount).charge(mult)
-            .mode("crescent_wave".equals(move) ? move : "")).damage;
+        WeaponHook hook = FEnchantments.fireHit(new WeaponHook("on_scythe_hit", level, player, stack, t).damage((float) amount).charge(mult)
+            .mode("crescent_wave".equals(move) ? move : ""));
+        amount = hook.damage;
         DamageSource source = player.damageSources().playerAttack(player);
         float dealt = EnchantmentHelper.modifyDamage(level, stack, t, source, (float) amount);
         OURS.set(new Ours(move, stack, spec));
-        boolean hurt;
+        ClaimCheck.Answer answer;
         try {
-            hurt = dealt > 0 && t.hurt(source, dealt);
+            answer = dealt > 0 ? ClaimCheck.strike(t, source, dealt, hook::landed) : ClaimCheck.touch(player, t, hook::landed);
         } finally {
             OURS.remove();
         }
-        if (hurt) {
+        if (answer == ClaimCheck.Answer.HURT) {
             EnchantmentHelper.doPostAttackEffectsWithItemSource(level, t, source, stack);
             player.setLastHurtMob(t);
             if (stack == player.getMainHandItem() && stack.isDamageableItem()) {
                 stack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
             }
         }
+        return answer;
     }
 
     // ------------------------------------------------------------------------------------------------ left click
@@ -521,7 +532,7 @@ public final class Scythes {
         NeoForge.EVENT_BUS.addListener(Scythes::death);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) {
-                stopWhirl(p, state(p), null);
+                stopWhirl(p, state(p));
             }
             STATES.remove(e.getEntity().getUUID());
             WAVES.removeIf(w -> w.player() == e.getEntity());

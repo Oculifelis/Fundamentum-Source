@@ -191,6 +191,24 @@ final class FlailSelfTest {
                     }
                 }
             }, saw("sneak down", "sneak up")),
+            new Case("a swing moves the arm and keeps the attack charge", links, 30.0, 60, (p, t) -> {
+                if (t == 5) {
+                    try {
+                        java.lang.reflect.Field charge = net.minecraft.world.entity.LivingEntity.class.getDeclaredField("attackStrengthTicker");
+                        charge.setAccessible(true);
+                        charge.setInt(p, 100);
+                        p.swinging = false;
+                        if (!Flails.swing(p)) {
+                            throw new IllegalStateException("swing refused");
+                        }
+                        if (!p.swinging || charge.getInt(p) != 100) {
+                            throw new IllegalStateException("swinging " + p.swinging + ", attack ticks " + charge.getInt(p));
+                        }
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            }, (p, z, before) -> null),
             new Case("a flail on cooldown doesn't swing again", links, 30.0, 12, (p, t) -> {
                 if (t == 5 && !Flails.swing(p)) {
                     throw new IllegalStateException("first swing refused");

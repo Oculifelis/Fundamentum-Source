@@ -545,7 +545,7 @@ public final class Whips {
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath("fundamentum", "whip_swing"));
         public static final StreamCodec<ByteBuf, SwingPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, SwingPayload::entity, ResourceLocation.STREAM_CODEC, SwingPayload::item,
-            ByteBufCodecs.VECTOR3F.<Vector3fc>map(v -> v, v -> new org.joml.Vector3f(v)).apply(ByteBufCodecs.list(8)), SwingPayload::looks, ByteBufCodecs.VAR_INT, SwingPayload::side, SwingPayload::new);
+            ByteBufCodecs.VECTOR3F.<Vector3fc>map(v -> v, v -> new org.joml.Vector3f(v)).apply(ByteBufCodecs.list(WhipTuning.MAX_STRANDS)), SwingPayload::looks, ByteBufCodecs.VAR_INT, SwingPayload::side, SwingPayload::new);
 
         @Override
         public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {

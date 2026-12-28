@@ -134,8 +134,31 @@ public final class MusicSelfTest {
         return c == null ? "none" : c.sound().toString();
     }
 
+    /** The same shape as Procella's lookup: a storm over positive x only. */
+    public static final class EastStorm {
+        public static boolean isThunderingAt(net.minecraft.world.level.Level level, BlockPos pos) {
+            return pos.getX() > 0;
+        }
+    }
+
+    public static final class BrokenStorm {
+        public static boolean isThunderingAt(net.minecraft.world.level.Level level, BlockPos pos) {
+            throw new IllegalStateException("no weather");
+        }
+    }
+
+    private static void localStorms(ServerLevel level) {
+        var east = LocalStorms.bind(EastStorm.class.getName());
+        check(east.test(level, new BlockPos(10, 64, 0)) && !east.test(level, new BlockPos(-10, 64, 0)), "a local storm is asked about per spot");
+        check(!LocalStorms.bind("missing.mod.Weather").test(level, BlockPos.ZERO) && !LocalStorms.bind(String.class.getName()).test(level, BlockPos.ZERO),
+            "no local storm without the lookup");
+        check(!LocalStorms.bind(BrokenStorm.class.getName()).test(level, BlockPos.ZERO), "a lookup that throws means no storm");
+        check(LocalStorms.isThunderingAt(level, new BlockPos(8, 100, 8)) == level.isThundering(), "without a front the spot has the world's own thunder");
+    }
+
     private static void run(MinecraftServer server) {
         ServerLevel level = server.overworld();
+        localStorms(level);
         List<MusicRule> rules = MusicDirector.rules().stream().filter(r -> r.id().namespace().equals("musictest")).toList();
 
         // loading

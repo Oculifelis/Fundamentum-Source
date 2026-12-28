@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:diamond_hoe",
+  "damage": 7,
+  "moves": {
+    "whirl": {}
+  }
+}

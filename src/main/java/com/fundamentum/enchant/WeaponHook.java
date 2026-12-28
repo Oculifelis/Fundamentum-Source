@@ -1,5 +1,6 @@
 package com.fundamentum.enchant;
 
+import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -42,6 +43,8 @@ public final class WeaponHook {
      * deals no damage and the spear flies on through that creature, never hitting it again (allies can be spared).
      */
     public boolean cancelled;
+    /** Fire and effects for the target, held back until the hit is let through; null when the hook comes with no hit. */
+    @Nullable List<Runnable> held;
 
     public WeaponHook(String hook, ServerLevel level, LivingEntity user, ItemStack stack, @Nullable Entity target) {
         this.hook = hook;
@@ -49,6 +52,15 @@ public final class WeaponHook {
         this.user = user;
         this.stack = stack;
         this.target = target;
+    }
+
+    /** The hit went through: the fire and effects {@link FEnchantments#fireHit} held back reach the target. */
+    public void landed() {
+        List<Runnable> run = held;
+        held = null;
+        if (run != null) {
+            run.forEach(Runnable::run);
+        }
     }
 
     public WeaponHook damage(float damage) {

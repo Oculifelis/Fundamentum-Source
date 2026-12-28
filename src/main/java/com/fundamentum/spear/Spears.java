@@ -12,6 +12,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
@@ -162,17 +163,31 @@ public final class Spears {
         });
         // Letting go of a drawn spear that has a throw throws it (cancelling the stop skips the item's own release).
         NeoForge.EVENT_BUS.addListener((LivingEntityUseItemEvent.Stop e) -> {
-            if (!(e.getEntity() instanceof Player player) || player.level().isClientSide()) {
+            if (!(e.getEntity() instanceof Player player)) {
                 return;
             }
             ItemStack stack = e.getItem();
             SpearThrow def = throwOf(stack);
             int held = player.getTicksUsingItem();
             if (def == null || def.sneak() && !player.isShiftKeyDown() || held < def.chargeTicks()) {
+                if (def != null && player instanceof ServerPlayer server) {
+                    // the client may have counted a tick more and emptied the hand: show it the spear again
+                    server.inventoryMenu.sendAllDataToRemote();
+                }
+                return;
+            }
+            if (player.level().isClientSide()) {
+                // out of the hand at once, not when the server answers a tick or two later
+                if (!player.getAbilities().instabuild) {
+                    stack.shrink(1);
+                }
+                e.setCanceled(true);
                 return;
             }
             if (throwSpear(player, stack, def, held) != null) {
                 e.setCanceled(true);
+            } else if (player instanceof ServerPlayer server) {
+                server.inventoryMenu.sendAllDataToRemote();
             }
         });
     }

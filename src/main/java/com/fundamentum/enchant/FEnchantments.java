@@ -1,5 +1,6 @@
 package com.fundamentum.enchant;
 
+import com.fundamentum.weapon.ClaimCheck;
 import com.google.gson.JsonElement;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -74,6 +75,26 @@ public final class FEnchantments {
         return ctx;
     }
 
+    /**
+     * {@link #fire} for a hook just before its hit. The fire and effects for the target wait for {@link WeaponHook#landed},
+     * which the weapon calls once nothing (a land claim, say) has refused the hit.
+     */
+    public static WeaponHook fireHit(WeaponHook ctx) {
+        ctx.held = new ArrayList<>();
+        return fire(ctx);
+    }
+
+    /** Does {@code run} to {@code who}: now for the user, with the hit if there is one, else once claims allow it. */
+    private static void onto(WeaponHook ctx, Entity who, Runnable run) {
+        if (who == ctx.user) {
+            run.run();
+        } else if (ctx.held != null) {
+            ctx.held.add(run);
+        } else if (!who.isAlive() || ClaimCheck.mayTouch(ctx.user, who)) {
+            run.run();
+        }
+    }
+
     /** The level of the enchantment {@code id} on {@code stack}, or 0. */
     public static int level(ItemStack stack, ResourceLocation id) {
         int[] out = {0};
@@ -126,18 +147,18 @@ public final class FEnchantments {
             case "modify" -> ctx.field(e.field(), WeaponRules.modify(ctx.field(e.field()), e.op(), value, ctx.charge, ctx.count));
             case "heal" -> {
                 LivingEntity healed = "target".equals(e.to()) && ctx.target instanceof LivingEntity t ? t : ctx.user;
-                healed.heal((float) value);
+                onto(ctx, healed, () -> healed.heal((float) value));
             }
             case "ignite" -> {
                 if (who != null) {
-                    who.igniteForSeconds((float) value);
+                    onto(ctx, who, () -> who.igniteForSeconds((float) value));
                 }
             }
             case "mob_effect" -> {
                 ResourceLocation id = ResourceLocation.tryParse(e.id());
                 if (id != null && who instanceof LivingEntity living) {
-                    BuiltInRegistries.MOB_EFFECT.getHolder(id).ifPresent(effect -> living.addEffect(
-                        new MobEffectInstance(effect, (int) e.duration().at(level), (int) e.amplifier().at(level)), ctx.user));
+                    BuiltInRegistries.MOB_EFFECT.getHolder(id).ifPresent(effect -> onto(ctx, living, () -> living.addEffect(
+                        new MobEffectInstance(effect, (int) e.duration().at(level), (int) e.amplifier().at(level)), ctx.user)));
                 }
             }
             case "particles" -> {

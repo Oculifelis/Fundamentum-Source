@@ -192,6 +192,7 @@ public final class CovSelfTest {
             case 248 -> CovMore.portal(server);
             case 250 -> CovMore.jukebox(server, level, AT);
             case 252 -> CovMore.biomes(server);
+            case 253 -> { CovFixes.whirl(p); CovFixes.heal(level, p, spawnHusk(3)); CovFixes.spear(level, p); }
             case 254 -> CovMore.mount(level, p, AT);
             case 284 -> CovGauntlets.defs();
             case 285 -> { face(0.0F, 0.0F); CovGauntlets.start(p, spawnHusk(1.2), spawnHusk(1.2)); }

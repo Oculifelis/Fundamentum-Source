@@ -89,21 +89,23 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
         }
         DamageSource source = this.damageSources().trident(this, owner == null ? this : owner);
         float damage = (float) this.spearDamage;
+        Runnable accepted = () -> { };
         if (this.level() instanceof ServerLevel level) {
             damage = EnchantmentHelper.modifyDamage(level, this.getWeaponItem(), target, source, damage);
             if (owner instanceof LivingEntity user) {
                 // on_spear_hit: listeners may change the damage (mode "thrown") or cancel the hit or cancel the hit or cancel the hit
-                WeaponHook fired = FEnchantments.fire(new WeaponHook("on_spear_hit", level, user, this.getWeaponItem(), target).damage(damage)
+                WeaponHook fired = FEnchantments.fireHit(new WeaponHook("on_spear_hit", level, user, this.getWeaponItem(), target).damage(damage)
                     .mode("thrown"));
                 if (!this.spared.settle(target.getId(), fired.cancelled)) {
                     // cancelled: no hit, and the spear flies on through this creature
                     return;
                 }
                 damage = fired.damage;
+                accepted = fired::landed;
             }
         }
         this.dealtDamage = true;
-        if (target.hurt(source, damage)) {
+        if (ClaimCheck.strike(target, source, damage, accepted) == ClaimCheck.Answer.HURT) {
             if (this.level() instanceof ServerLevel level) {
                 EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, source, this.getWeaponItem());
             }
@@ -126,13 +128,21 @@ public class ThrownSpear extends AbstractArrow implements ItemSupplier {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.entityData.set(ITEM, this.getPickupItemStackOrigin().copyWithCount(1));
+        this.dealtDamage = tag.getBoolean("dealt_damage");
         this.spearDamage = tag.contains("spear_damage") ? tag.getDouble("spear_damage") : 8.0;
     }
 
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        tag.putBoolean("dealt_damage", this.dealtDamage);
         tag.putDouble("spear_damage", this.spearDamage);
+    }
+
+    /** Not drawn in its first two ticks close to the camera (as vanilla's thrown items): it would fill the thrower's view. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return (tickCount >= 2 || distance >= 12.25) && super.shouldRenderAtSqrDistance(distance);
     }
 
     /** The damage this spear deals on a hit, before enchantments. */
