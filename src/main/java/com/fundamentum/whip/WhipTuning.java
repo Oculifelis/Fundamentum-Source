@@ -46,6 +46,8 @@ public record WhipTuning(double length, int segments, double stiffness, double g
                          double tipFraction, double crackSpeed, double tipCritMultiplier, double hitRadius, int strands,
                          double strandSpread, boolean sweep, int maxTargets, double multiHitFalloff, double multiHitFloor,
                          double knockback, int substeps) {
+    /** The most cords one swing can have. */
+    public static final int MAX_STRANDS = 9;
     public static final WhipTuning DEFAULT = builder().build();
 
     public WhipTuning {
@@ -61,7 +63,7 @@ public record WhipTuning(double length, int segments, double stiffness, double g
         hitTicksAfterStroke = Math.clamp(hitTicksAfterStroke, 0, recoverTicks);
         cooldownTicks = Math.max(1, cooldownTicks);
         tipFraction = Math.clamp(tipFraction, 0.0, 1.0);
-        strands = Math.clamp(strands, 1, 9);
+        strands = Math.clamp(strands, 1, MAX_STRANDS);
         maxTargets = Math.max(1, maxTargets);
         substeps = Math.clamp(substeps, 1, 32);
     }

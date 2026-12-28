@@ -1,6 +1,9 @@
 package com.fundamentum.claimtest;
 
+import com.fundamentum.attribute.StatAttributes;
+import com.fundamentum.dodge.Dodges;
 import com.fundamentum.flail.Flails;
+import com.fundamentum.gauntlet.Gauntlets;
 import com.fundamentum.port.FLife;
 import com.fundamentum.scythe.ScytheSpec;
 import com.fundamentum.scythe.Scythes;
@@ -10,6 +13,7 @@ import com.fundamentum.spear.Spears;
 import com.fundamentum.thrown.ThrownStats;
 import com.fundamentum.thrown.ThrownWeapon;
 import com.fundamentum.thrown.ThrownWeapons;
+import com.fundamentum.weapon.ClaimCheck;
 import com.fundamentum.whip.WhipClaimStep;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
@@ -18,10 +22,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.level.ServerLevel;
@@ -30,17 +39,24 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.decoration.painting.Painting;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -50,7 +66,9 @@ import org.slf4j.LoggerFactory;
  * Whips, throws and sweeps ask land claims before they touch things that are not alive, only in {@code gradlew runServer
  * -Pclaimtest} (world under run-claimtest). A listener stands in for a claims mod: it cancels the attack event a left click
  * posts. Each weapon is used on each target twice, claimed (must be asked about and left alone) and free (must be hit). The
- * last case swings a whip with a painting behind the player, which must stay up. Writes claimtest-result.txt and stops the
+ * last case swings a whip with a painting behind the player, which must stay up. Creatures are refused in the damage event,
+ * or in the attack event when a weapon only asks: a claimed one must take no damage, push,
+ * fire or effect. Writes claimtest-result.txt and stops the
  * server. Log lines start with CLAIMTEST.
  */
 public final class ClaimSelfTest {
@@ -65,11 +83,14 @@ public final class ClaimSelfTest {
         void at(ServerLevel level, ServerPlayer player, int tick);
     }
 
-    private record Case(String weapon, String target, int ahead, boolean claimed, ItemStack held, Use use) { }
+    private record Case(String weapon, String target, int ahead, boolean claimed, @Nullable String want, ItemStack held, Use use) { }
 
     private static @Nullable ServerPlayer player;
     private static @Nullable Entity target;
-    private static boolean claimed, asked, touched, failed;
+    private static boolean claimed, asked, failed;
+    /** What has happened to the target so far: hit, hurt, moved, fire, effect. */
+    private static final Set<String> SEEN = new TreeSet<>();
+    private static Vec3 stood = Vec3.ZERO;
     private static int wait, index, tick;
 
     private ClaimSelfTest() { }
@@ -79,15 +100,32 @@ public final class ClaimSelfTest {
         WhipClaimStep.register(Items.LEAD);
         Shields.register(BuiltInRegistries.ITEM.getKey(Items.SHIELD), ShieldStats.DEFAULT);
         NeoForge.EVENT_BUS.addListener(ClaimSelfTest::attack);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOW, LivingIncomingDamageEvent.class, ClaimSelfTest::hurt);
+        Gauntlets.register(Items.LEATHER, gauntlet(0));
+        Gauntlets.register(Items.RABBIT_HIDE, gauntlet(0.5));
         FLife.serverTick(ClaimSelfTest::tick);
     }
 
     /** The claims mod: refuses every attack on the target while it is claimed. */
     private static void attack(AttackEntityEvent event) {
-        if (event.getEntity() == player && event.getTarget() == target) {
+        // A left click on a creature goes through here and is refused in the damage event, the harder case.
+        if (event.getEntity() == player && event.getTarget() == target && (!(target instanceof Pig) || ClaimCheck.asking())) {
             asked = true;
             if (claimed) event.setCanceled(true);
         }
+    }
+
+    private static void hurt(LivingIncomingDamageEvent event) {
+        if (event.getEntity() == target && event.getSource().getEntity() == player) {
+            asked = true;
+            if (claimed) event.setCanceled(true);
+        }
+    }
+
+    /** Every punch is a finisher that sets everything near its target on fire, for {@code share} of the damage. */
+    private static Gauntlets.GauntletDefinition gauntlet(double share) {
+        return new Gauntlets.GauntletDefinition(1, 20, 0, Gauntlets.Finisher.fromJson(JsonParser.parseString(
+            "{\"ignite_seconds\":5,\"area_radius\":4,\"area_effects\":true,\"area_damage_fraction\":" + share + "}").getAsJsonObject()), false);
     }
 
     private static void cases() {
@@ -125,6 +163,42 @@ public final class ClaimSelfTest {
                 if (n % 20 == 5) Flails.swing(p);
                 Flails.tick(p);
             });
+            creatures(claim, scythe);
+        }
+        // Sent off in the Nether by a player who is back in the overworld at once: it must not cut anything here.
+        add("crescent wave from another dimension", "pig", 3, false, null, new ItemStack(Items.IRON_HOE), (level, p, n) -> {
+            if (n != 5) return;
+            p.setServerLevel(level.getServer().getLevel(Level.NETHER));
+            Scythes.use(p, true, true);
+            p.setServerLevel(level);
+        });
+        for (boolean dead : new boolean[] {true, false}) {
+            String who = dead ? "a dead player's " : "a spectator's ";
+            add(who + "scythe", "pig", 3, false, null, new ItemStack(Items.IRON_HOE), (level, p, n) -> {
+                out(p, dead, n);
+                if (n == 5) Scythes.use(p, true, false);
+            });
+            add(who + "flail", "pig", 2, false, null, new ItemStack(Items.BLAZE_ROD), (level, p, n) -> {
+                out(p, dead, n);
+                if (n == 5) Flails.swing(p);
+                if (n == 25 || n == 45) Flails.use(p, n == 25);
+                Flails.tick(p);
+            });
+        }
+        // Begun alive with nothing in reach; the pig only comes near once the player is out. The living one must hit it.
+        for (Boolean dead : new Boolean[] {null, true, false}) {
+            String mid = dead == null ? "a living player's " : dead ? "a player's who dies during the " : "a player's who turns spectator during the ";
+            String want = dead == null ? "hurt" : null;
+            add(mid + "scythe whirl", "pig", 5, false, want, new ItemStack(Items.DIAMOND_HOE), (level, p, n) -> {
+                if (n == 2) Scythes.use(p, true, false);
+                midway(p, dead, n, 0);
+                Scythes.tick(p);
+            });
+            add(mid + "flail spin", "pig", 5, false, want, new ItemStack(Items.BLAZE_ROD), (level, p, n) -> {
+                if (n == 2) Flails.use(p, true);
+                midway(p, dead, n, 1.4); // the heads circle above the player's own head
+                Flails.tick(p);
+            });
         }
         add("whip swung the other way", "painting", -2, false, new ItemStack(Items.LEAD), (level, p, n) -> {
             if (n % 15 == 5) WhipClaimStep.swing(p);
@@ -132,8 +206,118 @@ public final class ClaimSelfTest {
         });
     }
 
+    /** Dead or spectating from the first tick of a case until its last. */
+    private static void out(ServerPlayer p, boolean dead, int n) {
+        if (n != 1 && n != CASE_TICKS) return;
+        if (dead) p.setHealth(n == 1 ? 0 : p.getMaxHealth());
+        else p.setGameMode(n == 1 ? GameType.SPECTATOR : GameType.SURVIVAL);
+    }
+
+    /** At tick 20 the player dies or turns spectator ({@code dead} null: stays alive), and the pig comes into reach. */
+    private static void midway(ServerPlayer p, @Nullable Boolean dead, int n, double up) {
+        if (n == 20) {
+            check(SEEN.isEmpty(), "nothing is in reach before the pig comes near (got " + SEEN + ")");
+            if (dead != null) out(p, dead, 1);
+            stood = new Vec3(AT.getX() + 0.5, AT.getY() + up, AT.getZ() + 2.0);
+            target.setPos(stood);
+        }
+        if (n == CASE_TICKS) {
+            if (dead != null) out(p, dead, n);
+            // An empty hand ends the whirl or spin before the next case.
+            p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
+    }
+
+    /** What a weapon does to a creature besides the damage. The scythes are data/claimtest/fundamentum/scythes. */
+    private static void creatures(boolean claim, ScytheSpec scythe) {
+        for (Item hoe : new Item[] {Items.IRON_HOE, Items.GOLDEN_HOE}) {
+            add("reap pull" + (hoe == Items.GOLDEN_HOE ? " without damage" : ""), "pig", 3, claim, "moved", new ItemStack(hoe), (level, p, n) -> {
+                if (n == 5) Scythes.use(p, true, false);
+            });
+        }
+        add("shield bash", "pig", 2, claim, "moved", new ItemStack(Items.SHIELD), (level, p, n) -> {
+            if (n == 5) Shields.bash(p, InteractionHand.MAIN_HAND);
+        });
+        for (Item glove : new Item[] {Items.LEATHER, Items.RABBIT_HIDE}) {
+            add("gauntlet burst" + (glove == Items.LEATHER ? " without damage" : ""), "pig", 3, claim, "fire", new ItemStack(glove), (level, p, n) -> {
+                if (n == 5) p.attack(pig(level, 1.5));
+            });
+        }
+        for (double power : new double[] {0, 2}) {
+            add("dodge into it" + (power == 0 ? " without damage" : ""), "pig", 2, claim, "moved", ItemStack.EMPTY, (level, p, n) -> {
+                if (n == 5) {
+                    p.getAttribute(StatAttributes.DODGE_CHARGES).setBaseValue(1);
+                    p.getAttribute(StatAttributes.DODGE_POWER).setBaseValue(power);
+                    p.getAttribute(StatAttributes.DODGE_KNOCKBACK).setBaseValue(1);
+                    p.setOnGround(true);
+                    Dodges.refill(p, 1);
+                    Dodges.tryDodge(p, 1, 0, false);
+                }
+                if (n == CASE_TICKS) p.getAttribute(StatAttributes.DODGE_CHARGES).setBaseValue(0);
+            });
+        }
+        // The brand enchantment sets the target on fire at every hit hook (data/claimtest/enchantment/brand.json).
+        add("branded scythe", "pig", 2, claim, "fire", new ItemStack(Items.IRON_HOE), (level, p, n) -> {
+            if (n == 5) Scythes.backswing(p, brand(level, p.getMainHandItem()), scythe);
+        });
+        add("branded crescent wave", "pig", 3, claim, "fire", new ItemStack(Items.IRON_HOE), (level, p, n) -> {
+            brand(level, p.getMainHandItem());
+            if (n == 5) Scythes.use(p, true, true);
+        });
+        add("branded shield bash", "pig", 2, claim, "fire", new ItemStack(Items.SHIELD), (level, p, n) -> {
+            if (n == 5) {
+                brand(level, p.getMainHandItem());
+                Shields.bash(p, InteractionHand.MAIN_HAND);
+            }
+        });
+        add("branded flail", "pig", 2, claim, "fire", new ItemStack(Items.BLAZE_ROD), (level, p, n) -> {
+            brand(level, p.getMainHandItem());
+            if (n % 20 == 5) Flails.swing(p);
+            Flails.tick(p);
+        });
+        add("branded thrown spear", "pig", 3, claim, "fire", new ItemStack(Items.TRIDENT), (level, p, n) -> {
+            if (n == 5) Spears.throwSpear(p, brand(level, new ItemStack(Items.TRIDENT)), new Spears.SpearThrow(8, 2.5, 10, false), 10);
+        });
+        add("branded thrown weapon", "pig", 3, claim, "fire", new ItemStack(Items.STICK), (level, p, n) -> {
+            if (n != 5) return;
+            ThrownWeapon thrown = new ThrownWeapon(ThrownWeapons.THROWN_WEAPON.get(), level);
+            thrown.launch(p, brand(level, new ItemStack(Items.STICK)), ThrownStats.DEFAULT, ThrownWeapons.NO_SLOT);
+            level.addFreshEntity(thrown);
+        });
+        add("branded gauntlet", "pig", 2, claim, "fire", new ItemStack(Items.LEATHER), (level, p, n) -> {
+            if (n == 5) {
+                brand(level, p.getMainHandItem());
+                p.attack(target);
+            }
+        });
+    }
+
+    private static ItemStack brand(ServerLevel level, ItemStack stack) {
+        if (!stack.isEnchanted()) {
+            stack.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(
+                ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("claimtest", "brand"))), 1);
+        }
+        return stack;
+    }
+
+    /** A pig that stands still and can take a beating. */
+    private static Pig pig(ServerLevel level, double ahead) {
+        Pig pig = EntityType.PIG.create(level, EntitySpawnReason.COMMAND);
+        pig.setNoAi(true);
+        pig.getAttribute(Attributes.MAX_HEALTH).setBaseValue(500);
+        pig.setHealth(500);
+        pig.snapTo(AT.getX() + 0.5, AT.getY(), AT.getZ() + 0.5 + ahead, 180.0F, 0.0F);
+        level.addFreshEntity(pig);
+        return pig;
+    }
+
     private static void add(String weapon, String target, int ahead, boolean claim, ItemStack held, Use use) {
-        CASES.add(new Case(weapon, target, ahead, claim, held, use));
+        add(weapon, target, ahead, claim, ahead < 0 ? null : "hit", held, use);
+    }
+
+    /** {@code want}: what a free target must get, or null when it must be left alone. */
+    private static void add(String weapon, String target, int ahead, boolean claim, @Nullable String want, ItemStack held, Use use) {
+        CASES.add(new Case(weapon, target, ahead, claim, want, held, use));
     }
 
     private static void tick(MinecraftServer server) {
@@ -147,6 +331,8 @@ public final class ClaimSelfTest {
             if (wait == 40) {
                 cases();
                 player = FakePlayerFactory.get(level, new GameProfile(UUID.fromString("0c7d5b1e-52a6-4f0e-9d38-6b1f7a2e4c90"), "claimtest"));
+                // It never ticks, so every punch has to count as charged.
+                player.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(1000);
             }
             if (index < CASES.size()) {
                 step(level, player, CASES.get(index));
@@ -166,7 +352,8 @@ public final class ClaimSelfTest {
             target = spawn(level, c);
             claimed = c.claimed;
             asked = false;
-            touched = false;
+            SEEN.clear();
+            stood = target.position();
             p.setItemInHand(InteractionHand.MAIN_HAND, c.held.copy());
             Vec3 eye = new Vec3(AT.getX() + 0.5, AT.getY() + p.getEyeHeight(), AT.getZ() + 0.5);
             Vec3 to = target.getBoundingBox().getCenter().subtract(eye);
@@ -177,16 +364,16 @@ public final class ClaimSelfTest {
         }
         p.getCooldowns().tick();
         c.use.at(level, p, tick);
-        touched |= touched(target);
+        look(target);
         if (tick < CASE_TICKS) return;
         String what = c.weapon + ", " + (c.claimed ? "claimed " : "free ") + c.target;
-        String detail = " (asked " + asked + ", touched " + touched + ")";
-        if (c.ahead < 0) {
-            check(!touched, what + " behind the player stays up" + detail);
+        String detail = " (asked " + asked + ", got " + SEEN + ")";
+        if (c.want == null) {
+            check(SEEN.isEmpty(), what + (c.ahead < 0 ? " behind the player stays up" : " is left alone") + detail);
         } else if (c.claimed) {
-            check(asked && !touched, what + " is asked about and left alone" + detail);
+            check(asked && SEEN.isEmpty(), what + " is asked about and left alone" + detail);
         } else {
-            check(touched, what + " is hit" + detail);
+            check(SEEN.contains(c.want), what + " is " + (c.want.equals("fire") ? "set on fire" : c.want) + detail);
         }
         tick = 0;
         index++;
@@ -209,6 +396,7 @@ public final class ClaimSelfTest {
     }
 
     private static Entity spawn(ServerLevel level, Case c) {
+        if (c.target.equals("pig")) return pig(level, c.ahead);
         Entity e;
         if (hangs(c)) {
             BlockPos pos = AT.offset(0, 1, c.ahead);
@@ -232,10 +420,15 @@ public final class ClaimSelfTest {
         return e;
     }
 
-    /** Broken, emptied, or shaking from a hit. */
-    private static boolean touched(Entity e) {
-        return e.isRemoved() || e instanceof ArmorStand stand && stand.lastHit != 0 || e instanceof ItemFrame frame && frame.getItem().isEmpty()
-            || e instanceof VehicleEntity vehicle && vehicle.getDamage() > 0;
+    /** Notes what has been done to it: broken, emptied or shaking from a hit, or a creature hurt, moved, burning or under an effect. */
+    private static void look(Entity e) {
+        if (e.isRemoved() || e instanceof ArmorStand stand && stand.lastHit != 0 || e instanceof ItemFrame frame && frame.getItem().isEmpty()
+            || e instanceof VehicleEntity vehicle && vehicle.getDamage() > 0) SEEN.add("hit");
+        if (!(e instanceof Pig pig)) return;
+        if (pig.getHealth() < pig.getMaxHealth()) SEEN.add("hurt");
+        if (pig.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4 || pig.position().distanceToSqr(stood) > 1.0E-4) SEEN.add("moved");
+        if (pig.getRemainingFireTicks() > 0) SEEN.add("fire");
+        if (!pig.getActiveEffects().isEmpty()) SEEN.add("effect");
     }
 
     private static void check(boolean ok, String what) {

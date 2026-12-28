@@ -218,6 +218,30 @@ public final class BallSelfTest {
         wall.discard();
         zombie.discard();
 
+        // knock: a player's ball shoves a body only where a claim lets the player touch it
+        reset(level);
+        Identifier heavy = Identifier.fromNamespaceAndPath("fundamentum", "test_heavy");
+        PhysicsBalls.register(heavy, BallDef.fromJson(com.google.gson.JsonParser.parseString(
+            "{\"gravity\": 0, \"drag\": 0, \"mass\": 2, \"body\": {\"knock\": 1}}").getAsJsonObject()));
+        Zombie shoved = zombie(level, 20.5, 6.5, 0.0F);
+        Zombie[] refused = {shoved};
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) -> {
+            if (e.getTarget() == refused[0]) e.setCanceled(true);
+        });
+        PhysicsBall claimed = ball(level, heavy, 17.5, FLOOR + 1, 6.5, new Vec3(0.5, 0, 0));
+        claimed.setLastHitter(player);
+        ticks(claimed, 12);
+        check(claimed.getDeltaMovement().x < 0 && shoved.getDeltaMovement().horizontalDistance() < 1e-6,
+            "a player's ball bounces off a claimed body without moving it: " + shoved.getDeltaMovement());
+        claimed.discard();
+        refused[0] = null;
+        PhysicsBall free = ball(level, heavy, 17.5, FLOOR + 1, 6.5, new Vec3(0.5, 0, 0));
+        free.setLastHitter(player);
+        ticks(free, 12);
+        check(shoved.getDeltaMovement().x > 0, "a player's ball shoves a body nothing guards: " + shoved.getDeltaMovement());
+        free.discard();
+        shoved.discard();
+
         reset(level);
         // goals: a ring, a gate and a goal block, each passed once; a miss counts nothing
         PhysicsBalls.addGoal(level, "test:ring", PhysicsBalls.ring(new Vec3(10.5, FLOOR + 2, 12.5), new Vec3(0, 0, 1), 0.75));

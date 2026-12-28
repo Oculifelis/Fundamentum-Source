@@ -126,11 +126,14 @@ public final class WhipsClient {
         final WhipSwing swing;
         /** Per strand: each strand strikes on its own (its crack is {@link WhipSwing#crack}). */
         final boolean[] struck;
+        /** The shape the cord was drawn in when the swing began, which it runs out from ({@link WhipFurl}). */
+        final WhipVec[] from;
 
-        Swing(Identifier item, WhipDefinition whip, WhipSwing swing, Vec3 hand) {
+        Swing(Identifier item, WhipDefinition whip, WhipSwing swing, Vec3 hand, WhipVec[] from) {
             super(item, whip, swing.cords, 1.0, hand);
             this.swing = swing;
             struck = new boolean[swing.cords.length];
+            this.from = from;
         }
     }
 
@@ -217,6 +220,10 @@ public final class WhipsClient {
     private static final Map<Integer, WhipDefinition> COILED = new ConcurrentHashMap<>();
     /** The tick each held coil came back (after a swing, or on drawing the whip), so it winds in instead of popping. */
     private static final Map<Integer, Long> COIL_SINCE = new ConcurrentHashMap<>();
+    /** The shape each player's cord was last drawn in, from the handle end ({@link WhipFurl}), by player entity id. */
+    private static final Map<Integer, WhipVec[]> DRAWN = new ConcurrentHashMap<>();
+    /** The shape a finished swing left the cord in, which the coil winds in from. */
+    private static final Map<Integer, WhipVec[]> COIL_FROM = new ConcurrentHashMap<>();
     /** Ticks a coil takes to wind back in from a hanging cord. */
     private static final double COIL_EASE_TICKS = 6.0;
 
@@ -306,8 +313,10 @@ public final class WhipsClient {
         WhipSwing swing = new WhipSwing(Whips.tuning(player, whip), aims, side);
         Vec3 hand = Whips.hand(player, 1.0F);
         swing.start(Whips.vec(hand), Whips.solids(level));
-        SWINGS.put(entity, new Swing(item, whip, swing, hand));
+        SWINGS.put(entity, new Swing(item, whip, swing, hand, DRAWN.getOrDefault(entity, WhipFurl.SHORT)));
         IDLE.remove(entity);
+        // not at the next tick: until then the coil was drawn beside the swung cord
+        COILED.remove(entity);
     }
 
     /** True while the player's whip is out (mid-swing), e.g. to hide a coiled-whip item model. */
@@ -469,9 +478,13 @@ public final class WhipsClient {
             }
         }
         for (Integer id : COILED.keySet()) {
-            COIL_SINCE.putIfAbsent(id, level.getGameTime());
+            if (COIL_SINCE.putIfAbsent(id, level.getGameTime()) == null && DRAWN.containsKey(id)) {
+                COIL_FROM.put(id, DRAWN.get(id));
+            }
         }
         COIL_SINCE.keySet().retainAll(COILED.keySet());
+        COIL_FROM.keySet().retainAll(COILED.keySet());
+        DRAWN.keySet().removeIf(id -> !SWINGS.containsKey(id) && !IDLE.containsKey(id) && !COILED.containsKey(id) && !CHARGING.containsKey(id));
         RINGS.removeIf(r -> level.getGameTime() - r.start() > RING_TICKS * (r.size() > 1.0 ? 2 : 1));
         CHARGING.keySet().removeIf(id -> !(level.getEntity(id) instanceof Player));
         HIP.keySet().removeIf(id -> !(level.getEntity(id) instanceof Player));
@@ -665,7 +678,7 @@ public final class WhipsClient {
             HipAt at = HIPS.get(id);
             if (whip != null && at != null && level.getEntity(id) instanceof Player player && !player.isInvisible()
                 && !(player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson())) {
-                coilAt(event, level, player, item, whip, at.at(), at.forward(), at.out(), at.down(), 0.75 * player.getScale(), 1.0, cam);
+                coilAt(event, level, player, item, whip, at.at(), at.forward(), at.out(), at.down(), 0.75 * player.getScale(), 1.0, null, cam);
             }
         });
         HIPS.clear();
@@ -694,7 +707,7 @@ public final class WhipsClient {
         double wind = since == null ? 1.0 : Mth.clamp((level.getGameTime() - since + pt) / COIL_EASE_TICKS, 0.0, 1.0);
         wind = wind * wind * (3.0 - 2.0 * wind);
         coilAt(event, level, player, BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()), whip, start, forward, out,
-            new Vec3(0, -1, 0), (firstPerson ? 0.55 : 1.0) * player.getScale(), wind, cam);
+            new Vec3(0, -1, 0), (firstPerson ? 0.55 : 1.0) * player.getScale(), wind, COIL_FROM.get(id), cam);
     }
 
     /**
@@ -702,7 +715,8 @@ public final class WhipsClient {
      * loose end: the held coil (under the handle) and the hip coil both.
      */
     private static void coilAt(SubmitCustomGeometryEvent event, ClientLevel level, Player player, Identifier item, WhipDefinition whip,
-                               Vec3 start, Vec3 forward, Vec3 out, Vec3 down, double scale, double wind, Vec3 cam) {
+                               Vec3 start, Vec3 forward, Vec3 out, Vec3 down, double scale, double wind,
+                               @Nullable WhipVec[] from, Vec3 cam) {
         double r = 0.15 * scale;
         int turns = 3, per = 14, tail = 4;
         int n = turns * per + 1 + tail;
@@ -723,15 +737,25 @@ public final class WhipsClient {
         }
         for (int i = 0; i < n; i++) {
             if (wind < 1.0) {
-                // Winding back in after a swing: from a cord hanging off the handle into the loops.
+                // Winding back in after a swing: from where it left the cord (or a cord hanging off the handle) into the loops.
                 double f = (double) i / (n - 1);
-                Vec3 hanging = start.add(down.scale(0.9 * scale * f)).add(forward.scale(0.12 * scale * f));
+                Vec3 hanging = from != null ? start.add(Whips.vec(WhipFurl.sample(from, f)))
+                    : start.add(down.scale(0.9 * scale * f)).add(forward.scale(0.12 * scale * f));
                 world[i] = hanging.lerp(world[i], wind);
             }
             p[i] = world[i].subtract(cam);
             light[i] = LevelRenderer.getLightCoords(level, BlockPos.containing(world[i]));
         }
         styled(event, player, item, whip, p, light, cam);
+    }
+
+    /** Keeps the shape a player's cord is drawn in this frame, for the next one to start from. */
+    private static void drawnShape(Player player, Vec3[] p) {
+        WhipVec[] shape = new WhipVec[p.length];
+        for (int i = 0; i < p.length; i++) {
+            shape[i] = Whips.vec(p[i].subtract(p[0]));
+        }
+        DRAWN.put(player.getId(), shape);
     }
 
     /**
@@ -741,6 +765,9 @@ public final class WhipsClient {
      */
     private static void styled(SubmitCustomGeometryEvent event, Player player, Identifier item, WhipDefinition whip, Vec3[] p, int[] light,
                                Vec3 cam) {
+        if (holds(player, item)) {
+            drawnShape(player, p);
+        }
         WhipStyle style = STYLES.get(item);
         if (style == null || style.ribbon()) {
             event.getSubmitNodeCollector().submitCustomGeometry(event.getPoseStack(), WhipShaders.cord(whip),
@@ -857,6 +884,7 @@ public final class WhipsClient {
             return;
         }
         Vec3 drawn = drawnHand(player, pt, fovScale);
+        double out = s instanceof Swing swing ? WhipFurl.out(swing.swing.age(), pt, WhipFurl.ticks(swing.swing.tuning)) : 1.0;
         for (int k = 0; k < s.now.length; k++) {
             int n = s.now[k].length;
             // The cord's root sits WhipSwing.HANDLE_REACH out from the hand (hits use it); drawn, it starts at the end of
@@ -867,8 +895,14 @@ public final class WhipsClient {
             for (int i = 0; i < n; i++) {
                 double ease = 1.0 - (double) i / (n - 1);
                 Vec3 world = Whips.vec(s.prev[k][i].lerp(s.now[k][i], pt)).add(handShift.scale(ease * ease));
+                if (out < 1.0) {
+                    world = drawn.add(Whips.vec(WhipFurl.sample(((Swing) s).from, (double) i / (n - 1)))).lerp(world, out);
+                }
                 p[i] = world.subtract(cam);
                 light[i] = LevelRenderer.getLightCoords(level, BlockPos.containing(world));
+            }
+            if (k == 0) {
+                drawnShape(player, p);
             }
             WhipStyle style = STYLES.get(s.item);
             if (style == null || style.ribbon()) {

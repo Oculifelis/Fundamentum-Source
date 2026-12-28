@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:golden_hoe",
+  "damage": 7,
+  "moves": {
+    "whirl": { "slow": 0.3, "cooldown": 60 }
+  }
+}

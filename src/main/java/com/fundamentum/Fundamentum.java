@@ -159,6 +159,7 @@ public final class Fundamentum {
         Whips.init(modBus);
         com.fundamentum.enchant.FEnchantments.init(modBus);
         com.fundamentum.thrown.ThrownWeapons.init(modBus);
+        com.fundamentum.weapon.ClaimCheck.init();
         com.fundamentum.shield.Shields.init(modBus);
         com.fundamentum.effect.Effects.init(modBus);
         com.fundamentum.armorset.ArmorSets.init(modBus);
