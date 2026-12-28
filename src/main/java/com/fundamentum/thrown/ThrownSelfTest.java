@@ -46,7 +46,9 @@ public final class ThrownSelfTest {
     private static final BlockPos BASE = new BlockPos(0, 240, -40);
     private static final String TAG = "fundamentum_throwntest";
     private static final List<String> RESULTS = new ArrayList<>();
+    private static final List<LivingEntity> HUSKS = new ArrayList<>();
     private static int start = -1;
+    private static int launched = -1;
     private static int heldTicks = -1;
     private static LivingEntity thrower5, thrower6, thrower7;
     private static LivingEntity thrower, thrower2, thrower3, thrower4, holder, near, mid, far, huskA, huskB, knifeTarget, knifeBehind, bottleTarget;
@@ -137,7 +139,23 @@ public final class ThrownSelfTest {
             stickTarget.setHealth(200);
             return;
         }
-        if (now == start + 30) {
+        if (launched < 0) {
+            int waitTicks = now - (start + 30);
+            if (waitTicks < 0) return;
+            // The seek and bounce lanes cross x=32. Their throwers can tick before the far chunks
+            // expose the targets to the same entity query that the projectiles use.
+            List<LivingEntity> visible = level.getEntitiesOfClass(LivingEntity.class, new AABB(BASE).inflate(48));
+            List<String> waiting = HUSKS.stream().filter(e -> e.tickCount == 0 || !visible.contains(e))
+                .map(e -> e.blockPosition() + " ticks=" + e.tickCount + " visible=" + visible.contains(e)).toList();
+            if (!waiting.isEmpty()) {
+                if (waitTicks == 0) LOG.info("THROWNTEST waiting for husks at {}", waiting);
+                if (waitTicks >= 200) {
+                    report("all husks visible and ticking before launch", false, "timed out at " + waiting);
+                    finish(server, level);
+                }
+                return;
+            }
+            launched = now;
             ItemStack boomerang = new ItemStack(ThrownWeapons.EXAMPLE_BOOMERANG.get());
             ItemStack knifeStack = new ItemStack(ThrownWeapons.EXAMPLE_KNIFE.get());
             ThrownStats base = ThrownWeapons.base(Identifier.fromNamespaceAndPath("fundamentum", "example_boomerang"));
@@ -212,14 +230,14 @@ public final class ThrownSelfTest {
         if (sticker != null && !stuckInHusk && sticker.isStuck() && sticker.stuckInId() == stickTarget.getId()) {
             stuckInHusk = true;
         }
-        if (now == start + 60 && stickTarget.isAlive()) {
+        if (now == launched + 30 && stickTarget.isAlive()) {
             report("stuck in a creature: it rides along", stuckInHusk && sticker.sticks == 1 && sticker.distanceTo(stickTarget) < 2,
                 "stuck " + stuckInHusk + ", hooks " + sticker.sticks);
             stickTarget.kill(level);
         }
         // the holder only picks up the enchantments' attributes on its own tick; a cold start can leave its chunk
         // not yet entity-ticking for a few ticks
-        if (heldTicks >= 0 && now >= start + 36 && (holder.tickCount >= heldTicks + 2 || now >= start + 85)) {
+        if (heldTicks >= 0 && now >= launched + 6 && (holder.tickCount >= heldTicks + 2 || now >= launched + 55)) {
             heldTicks = -1;
             double range = holder.getAttributeValue(ThrownWeapons.RANGE);
             report("Farflight II held: boomerang_range 1.5", near(range, 1.5), "" + range);
@@ -228,7 +246,7 @@ public final class ThrownSelfTest {
             double speed = holder.getAttributeValue(ThrownWeapons.SPEED);
             report("Hurling I held: thrown_speed 1.15", near(speed, 1.15), "" + speed);
         }
-        if (now == start + 90) {
+        if (now == launched + 60) {
             report("pierce 1: through the near husk, turned home at the second", firstTurnedEarly, "");
             report("the near husk was hit", hurt(near), near.getHealth() + "");
             report("the middle husk was hit", hurt(mid), mid.getHealth() + "");
@@ -253,13 +271,18 @@ public final class ThrownSelfTest {
             // the killed husk's own loot does not count, only thrown weapons dropped as items
             report("nothing dropped as an item", level.getEntitiesOfClass(ItemEntity.class, new AABB(BASE).inflate(48),
                 e -> ThrownWeapons.is(e.getItem())).isEmpty(), "");
-            long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
-            LOG.info("THROWNTEST DONE {}/{} failed={}", passed, RESULTS.size(), RESULTS.size() - passed);
-            level.getEntitiesOfClass(Entity.class, new AABB(BASE).inflate(48),
-                e -> e.entityTags().contains(TAG) || e instanceof ThrownWeapon).forEach(Entity::discard);
-            force(level, false);
-            server.halt(false);
+            finish(server, level);
         }
+    }
+
+    private static void finish(MinecraftServer server, ServerLevel level) {
+        long passed = RESULTS.stream().filter(r -> r.startsWith("PASS")).count();
+        LOG.info("THROWNTEST DONE {}/{} failed={}", passed, RESULTS.size(), RESULTS.size() - passed);
+        HUSKS.forEach(Entity::discard);
+        HUSKS.clear();
+        level.getEntitiesOfClass(ThrownWeapon.class, new AABB(BASE).inflate(48)).forEach(Entity::discard);
+        force(level, false);
+        server.halt(false);
     }
 
     private static Seeker launchSeeker(ServerLevel level, LivingEntity by, ItemStack stack, ThrownStats stats) {
@@ -321,6 +344,7 @@ public final class ThrownSelfTest {
         }
         e.setHealth(e.getMaxHealth());
         level.addFreshEntity(e);
+        HUSKS.add(e);
         return e;
     }
 
