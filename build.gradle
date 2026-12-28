@@ -19,6 +19,11 @@ configurations {
 }
 
 repositories {
+    maven {
+        name = 'CurseMaven'
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
     mavenCentral()
     maven {
         name = 'Curios'
@@ -74,7 +79,9 @@ dependencies {
     compileOnly "maven.modrinth:jade:${jade_version}"
     // Thaumaturge is optional: compiled against its jar only (compat/thaum, loaded behind a ModList check); never in the jar.
     // gradlew runServer -Ptransfertest -Pwiththaum also loads it, so the self-test checks the essentia bridge.
-    compileOnly files(project.findProperty('thaumjar') ?: '../Sutura/libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar')
+    // A checkout without the local jar (GitHub builds) takes the same file from CurseMaven
+    def thaumLocal = file(project.findProperty('thaumjar') ?: '../Sutura/libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar')
+    compileOnly(thaumLocal.exists() ? files(thaumLocal) : 'curse.maven:thaumaturge-1628024:9428045')
     if (project.hasProperty('withthaum') || (project.hasProperty('aurahooktest') && !project.hasProperty('nothaum'))) {
         localRuntime files(project.findProperty('thaumjar') ?: '../Sutura/libs/thaumaturge-26.1.2-NeoForge-1.1.0.jar',
             project.findProperty('lithojar') ?: '../Automagy/libs/lithostitched-1.8.1-neoforge-26.1.jar')
