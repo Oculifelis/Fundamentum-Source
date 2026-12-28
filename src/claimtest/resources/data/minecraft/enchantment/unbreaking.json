@@ -1,0 +1,60 @@
+{
+  "effects": {
+    "fundamentum:weapon_effects": [
+      {
+        "hook": "on_scythe_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_flail_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_bash",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_combo",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_thrown_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_spear_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      }
+    ]
+  }
+}

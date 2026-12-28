@@ -87,6 +87,11 @@ public final class FoodSelfTest {
         server.halt(false);
     }
 
+    private static void forgeTag(String tag, String item, FId group) {
+        Map<FId, Double> in = FoodGroups.groups(stack("minecraft:" + item));
+        check(in.keySet().equals(Set.of(group)), "an item only in forge:foods/" + tag + " is in " + group + " and nothing else (" + in + ")");
+    }
+
     private static ItemStack stack(String id) {
         return new ItemStack(FVanilla.item(FId.of(id)));
     }
@@ -248,6 +253,16 @@ public final class FoodSelfTest {
             && FoodGroups.in(stack("minecraft:sugar"), SUGARS), "vanilla foods are in their groups");
         check(FoodGroups.in(stack("minecraft:kelp"), FRUITS), "a diet:fruits tag puts an item in fruits");
         check(FoodGroups.in(stack("minecraft:cactus"), SUGARS), "the group's own tag fundamentum:food_groups/sugars counts");
+        // Forge's own food tags, each on an item that is in no group otherwise (data/forge/tags/items/foods, 1.20.1 only).
+        forgeTag("fruit", "flint", FRUITS);
+        forgeTag("berry", "feather", FRUITS);
+        forgeTag("vegetable", "bone", VEGETABLES);
+        forgeTag("raw_meat", "gunpowder", PROTEINS);
+        forgeTag("cooked_meat", "ink_sac", PROTEINS);
+        forgeTag("raw_fish", "clay_ball", PROTEINS);
+        forgeTag("cooked_fish", "string", PROTEINS);
+        forgeTag("bread", "gold_nugget", GRAINS);
+        forgeTag("candy", "ghast_tear", SUGARS);
         check(FoodGroups.group(FId.of("foodtest", "off")) == null, "a disabled group is left out");
         check(near(FoodGroups.value(stack("minecraft:pumpkin_pie"), TEST), 0.25), "JSON values give a share (" + FoodGroups.value(stack("minecraft:pumpkin_pie"), TEST) + ")");
         check(FoodGroups.in(stack("minecraft:stick"), TEST) && !FoodGroups.in(stack("minecraft:apple"), TEST), "listed items are in the test group");

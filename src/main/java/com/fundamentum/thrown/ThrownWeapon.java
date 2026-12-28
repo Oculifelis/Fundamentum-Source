@@ -123,6 +123,12 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         entityData.define(STUCK_IN, -1);
     }
 
+    /** Not drawn in its first two ticks close to the camera (as vanilla's thrown items): it would fill the thrower's view. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distance) {
+        return (tickCount >= 2 || distance >= 12.25) && super.shouldRenderAtSqrDistance(distance);
+    }
+
     @Override
     protected Item getDefaultItem() {
         return Items.STICK;
@@ -223,14 +229,17 @@ public class ThrownWeapon extends ThrowableItemProjectile {
         ItemStack weapon = getItem();
         MobType type = target instanceof LivingEntity living ? living.getMobType() : MobType.UNDEFINED;
         float damage = (float) flight.hitDamage() + EnchantmentHelper.getDamageBonus(weapon, type);
+        Runnable accepted = () -> { };
         if (owner instanceof LivingEntity user) {
-            damage = FEnchantments.fire(new WeaponHook("on_thrown_hit", level, user, weapon, target).damage(damage)
-                .mode(flight.returning() ? "return" : "out")).damage;
+            WeaponHook fired = FEnchantments.fireHit(new WeaponHook("on_thrown_hit", level, user, weapon, target).damage(damage)
+                .mode(flight.returning() ? "return" : "out"));
+            damage = fired.damage;
+            accepted = fired::landed;
         }
         damage = strikeDamage(level, target, damage);
         // fundamentum:thrown_weapon_hit, cancelled: no damage
         boolean struck = !FEvents.post(new Events.ThrownWeaponHit(owner instanceof LivingEntity thrower ? thrower : null, target, weapon));
-        boolean hurt = struck && target.hurt(source, damage);
+        boolean hurt = struck && ClaimCheck.strike(target, source, damage, accepted) == ClaimCheck.Answer.HURT;
         if (hurt) {
             postAttack(target, owner, weapon);
         }

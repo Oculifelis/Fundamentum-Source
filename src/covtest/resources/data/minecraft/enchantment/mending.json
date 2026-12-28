@@ -1,0 +1,7 @@
+{
+  "effects": {
+    "fundamentum:weapon_effects": [
+      { "hook": "covtest_heal", "effects": [{ "type": "heal", "to": "target", "value": 3 }] }
+    ]
+  }
+}

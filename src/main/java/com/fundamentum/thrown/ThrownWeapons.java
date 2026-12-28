@@ -224,7 +224,7 @@ public final class ThrownWeapons {
      * Throws the weapon in {@code hand}: works out its stats (read now, while it is still held, so hand-slot enchantments
      * and modifiers count), makes the entity with {@code make}, launches it and pays for the throw. A consumable weapon
      * takes one off the stack; any other costs one durability and leaves the hand (it comes back, or lies where it
-     * landed). Creative keeps everything. Call it from your item's {@code use}; on the client it only answers success.
+     * landed). Creative keeps everything. Call it from your item's {@code use}; on the client it only empties the hand.
      */
     public static InteractionResultHolder<ItemStack> throwFrom(Level level, Player player, InteractionHand hand,
                                                                BiFunction<Level, ItemStack, ? extends ThrownWeapon> make) {
@@ -253,6 +253,17 @@ public final class ThrownWeapons {
                 }
             } else {
                 entity.pickup = false;
+            }
+        } else if (!player.getAbilities().instabuild) {
+            // The client empties the hand at once, as the server will: waiting for its answer leaves the weapon in the
+            // hand for a tick or two while it already flies.
+            ThrownStats stats = stats(stack, player);
+            if (stats.consumable()) {
+                if (!keepsStack(stack, stats)) {
+                    stack.shrink(1);
+                }
+            } else {
+                player.setItemInHand(hand, ItemStack.EMPTY);
             }
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());

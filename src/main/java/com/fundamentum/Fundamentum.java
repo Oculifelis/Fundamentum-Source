@@ -122,6 +122,7 @@ public final class Fundamentum {
         DamageClasses.init();
         ElementInteractions.init(modBus);
         com.fundamentum.soulfire.SoulFlames.init(modBus);
+        com.fundamentum.weapon.ClaimCheck.init();
         com.fundamentum.shield.Shields.init(modBus);
         com.fundamentum.effect.Effects.init(modBus);
         com.fundamentum.armorset.ArmorSets.init(modBus);

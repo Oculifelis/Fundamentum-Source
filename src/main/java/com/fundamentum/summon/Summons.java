@@ -392,16 +392,16 @@ public final class Summons {
                 dismiss(player);
             }
         });
-        // No fighting within a side; minion hits take their player's whip mark bonus, then scale with summon_damage.
+        // No fighting within a side (hurting yourself is not that); minion hits take their player's whip mark bonus, then scale with summon_damage.
         MinecraftForge.EVENT_BUS.addListener((LivingAttackEvent e) -> {
             Entity attacker = e.getSource().getEntity();
-            if (attacker != null && allies(attacker, e.getEntity())) {
+            if (attacker != null && attacker != e.getEntity() && allies(attacker, e.getEntity())) {
                 e.setCanceled(true);
             }
         });
         MinecraftForge.EVENT_BUS.addListener((LivingHurtEvent e) -> {
             Entity attacker = e.getSource().getEntity();
-            if (attacker == null) {
+            if (attacker == null || attacker == e.getEntity()) {
                 return;
             }
             if (allies(attacker, e.getEntity())) {

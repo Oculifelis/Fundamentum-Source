@@ -106,6 +106,7 @@ final class TypesSelfTest {
         switch (t) {
             case 60 -> sentriesShoot(level);
             case 61 -> p.getAttribute(Sentries.SENTRY_SLOTS.get()).setBaseValue(1);
+            case 62 -> sides(p, PLACED.get(2));
             case 63 -> report("lowering sentry_slots sends the oldest sentry away", PLACED.get(1).isRemoved() && !PLACED.get(2).isRemoved()
                 && Sentries.sentries(p).equals(List.of(PLACED.get(2))), "out " + Sentries.sentries(p).size());
             case 64 -> {
@@ -389,6 +390,19 @@ final class TypesSelfTest {
         float before = victim.getHealth();
         victim.hurt(p.damageSources().playerAttack(p), 2.0F);
         return before - victim.getHealth();
+    }
+
+    /** A player can hurt themselves; a player and their minions still cannot hurt each other. */
+    private static void sides(FakePlayer p, LivingEntity minion) {
+        report("a player's own attack reaches them", !stopped(p, p.damageSources().playerAttack(p)), "");
+        report("a player's own explosion reaches them", !stopped(p, p.damageSources().explosion(p, p)), "");
+        report("a minion cannot hurt its player", stopped(p, p.damageSources().mobAttack(minion)), "");
+        report("a player cannot hurt their own minion", stopped(minion, p.damageSources().playerAttack(p)), "");
+    }
+
+    private static boolean stopped(LivingEntity victim, net.minecraft.world.damagesource.DamageSource source) {
+        return MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingAttackEvent(victim, source, 4.0F))
+            || MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingHurtEvent(victim, source, 4.0F));
     }
 
     private static void report(String name, boolean ok, String detail) {

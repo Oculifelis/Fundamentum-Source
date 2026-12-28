@@ -458,8 +458,10 @@ public final class Gauntlets {
             }
         }
         if (p != null && player.level() instanceof ServerLevel level) {
-            amount = FEnchantments.fire(new WeaponHook("on_combo", level, player, stack, e.getEntity()).damage(amount)
-                .count(p.combo.step())).damage;
+            WeaponHook hook = FEnchantments.fireHit(new WeaponHook("on_combo", level, player, stack, e.getEntity()).damage(amount)
+                .count(p.combo.step()));
+            amount = hook.damage;
+            ClaimCheck.whenAccepted(e, hook::landed);
         }
         if (p != null) {
             p.amount = amount;
@@ -537,10 +539,12 @@ public final class Gauntlets {
                 || other instanceof Player op && !player.canHarmPlayer(op) || !ClaimCheck.mayHit(player, other)) {
                 continue;
             }
-            if (amount > 0) {
-                other.hurt(player.damageSources().playerAttack(player), amount);
+            if (amount <= 0 && !f.areaEffects()) {
+                continue;
             }
-            if (f.areaEffects() && other.isAlive()) {
+            ClaimCheck.Answer answer = amount > 0 ? ClaimCheck.strike(other, player.damageSources().playerAttack(player), amount, () -> { })
+                : ClaimCheck.touch(player, other, () -> { });
+            if (answer.allowed() && f.areaEffects() && other.isAlive()) {
                 strike(player, other, stack, f);
             }
         }

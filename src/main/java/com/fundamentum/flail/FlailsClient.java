@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import com.fundamentum.compat.MeleeDriver;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -71,6 +72,11 @@ public final class FlailsClient {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !(level.getEntity(entity) instanceof Player player)) {
             return;
+        }
+        // The swinger's own arm (see Flails#swingArm). A swing Better Combat started is already moving it.
+        if (player == Minecraft.getInstance().player && (action == Flails.StatePayload.RELEASE || action == Flails.StatePayload.LAUNCH
+                || action == Flails.StatePayload.SWING && MeleeDriver.fallback(player.getMainHandItem()))) {
+            player.swing(InteractionHand.MAIN_HAND, false);
         }
         Shown s = shown(player, item);
         if (s == null) {
