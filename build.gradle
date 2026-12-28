@@ -19,6 +19,11 @@ configurations {
 }
 
 repositories {
+    maven {
+        name = 'CurseMaven'
+        url = 'https://cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
     mavenCentral()
     maven {
         name = 'KubeJS (Latvian)'
@@ -85,7 +90,9 @@ dependencies {
     compileOnly "maven.modrinth:jade:${jade_version}"
     // Thaumaturge is optional: compiled against its jar only (compat/thaum, loaded behind a ModList check); never in the jar.
     // gradlew runServer -Ptransfertest -Pwiththaum also loads it, so the self-test checks the essentia bridge.
-    compileOnly files(project.findProperty('thaumjar') ?: '../Automagy/neoforge-1.21.1/libs/thaumaturge-1.21.1-NeoForge-1.1.0.jar')
+    // A checkout without the local jar (GitHub builds) takes the same file from CurseMaven
+    def thaumLocal = file(project.findProperty('thaumjar') ?: '../Automagy/neoforge-1.21.1/libs/thaumaturge-1.21.1-NeoForge-1.1.0.jar')
+    compileOnly(thaumLocal.exists() ? files(thaumLocal) : 'curse.maven:thaumaturge-1628024:9452543')
     if (project.hasProperty('withthaum')) {
         localRuntime files(project.findProperty('thaumjar') ?: '../Automagy/neoforge-1.21.1/libs/thaumaturge-1.21.1-NeoForge-1.1.0.jar',
             project.findProperty('lithojar') ?: (System.getenv('APPDATA') ?: '') + '/PrismLauncher/instances/The Frozen Sea (dev)/minecraft/mods/lithostitched-1.8.1-neoforge-21.1.jar')
