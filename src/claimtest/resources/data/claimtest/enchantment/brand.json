@@ -1,0 +1,83 @@
+{
+  "description": "Brand",
+  "supported_items": [
+    "minecraft:iron_hoe",
+    "minecraft:shield",
+    "minecraft:blaze_rod",
+    "minecraft:trident",
+    "minecraft:stick",
+    "minecraft:leather"
+  ],
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 1,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 1,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 1,
+  "slots": [
+    "any"
+  ],
+  "effects": {
+    "fundamentum:weapon_effects": [
+      {
+        "hook": "on_scythe_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_flail_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_bash",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_combo",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_thrown_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "hook": "on_spear_hit",
+        "effects": [
+          {
+            "type": "ignite",
+            "value": 5
+          }
+        ]
+      }
+    ]
+  }
+}

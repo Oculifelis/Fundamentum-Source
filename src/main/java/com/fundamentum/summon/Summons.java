@@ -388,10 +388,10 @@ public final class Summons {
                 dismiss(player);
             }
         });
-        // No fighting within a side; minion hits take their player's whip mark bonus, then scale with summon_damage.
+        // No fighting within a side (hurting yourself is not that); minion hits take their player's whip mark bonus, then scale with summon_damage.
         NeoForge.EVENT_BUS.addListener((LivingIncomingDamageEvent e) -> {
             Entity attacker = e.getSource().getEntity();
-            if (attacker == null) {
+            if (attacker == null || attacker == e.getEntity()) {
                 return;
             }
             if (allies(attacker, e.getEntity())) {

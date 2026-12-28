@@ -281,8 +281,18 @@ public final class Flails {
             return false;
         }
         startSwing(player, s, false);
+        swingArm(player, s);
         player.getCooldowns().addCooldown(stack, s.spec.cooldown);
         return true;
+    }
+
+    /**
+     * The arm swing of a flail move, shown to the swinger and everyone else. It leaves the attack strength alone. Marked as seen so
+     * Better Combat's follower in {@link #tick} doesn't swing the chain again.
+     */
+    private static void swingArm(ServerPlayer player, State s) {
+        player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+        s.swinging = true;
     }
 
     private static void startSwing(ServerPlayer player, State s, boolean visualOnly) {
@@ -336,7 +346,7 @@ public final class Flails {
             s.sim.release();
             send(player, s, StatePayload.RELEASE, (float) s.sim.charge);
             player.getCooldowns().addCooldown(stack, s.spec.cooldown);
-            player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+            swingArm(player, s);
             for (FlailHooks h : hooksFor(s.item, s.spec)) {
                 h.released(player, stack, s.spec, s.sim.charge);
                 if (s.sim.mode == FlailSim.Mode.LAUNCH) {
@@ -347,7 +357,7 @@ public final class Flails {
             s.sim.launch(0);
             send(player, s, StatePayload.LAUNCH, 0);
             player.getCooldowns().addCooldown(stack, s.spec.cooldown);
-            player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
+            swingArm(player, s);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), sound(s.spec.swingSound), SoundSource.PLAYERS, 0.8F, 0.8F);
             for (FlailHooks h : hooksFor(s.item, s.spec)) {
                 h.launched(player, stack, s.spec, 0);
@@ -357,7 +367,8 @@ public final class Flails {
 
     private static @Nullable State state(ServerPlayer player, ItemStack stack) {
         FlailSpec spec = spec(stack);
-        if (spec == null) {
+        // The dead and spectators swing nothing, and a spin they had going ends.
+        if (spec == null || !player.isAlive() || player.isSpectator()) {
             STATES.remove(player.getUUID());
             return null;
         }
@@ -478,7 +489,7 @@ public final class Flails {
         if (fh.cancelled() || fh.damage <= 0) {
             return;
         }
-        WeaponHook eh = FEnchantments.fire(new WeaponHook("on_flail_hit", level, player, stack, living).damage(fh.damage)
+        WeaponHook eh = FEnchantments.fireHit(new WeaponHook("on_flail_hit", level, player, stack, living).damage(fh.damage)
             .knockback(fh.knockback).charge(charge).mode(s.sim.mode.name().toLowerCase(java.util.Locale.ROOT)));
         fh.damage = eh.damage;
         fh.knockback = eh.knockback;
@@ -487,7 +498,8 @@ public final class Flails {
         DEALING.set(spec);
         boolean hurt;
         try {
-            hurt = dealt > 0 && living.hurtServer(level, source, dealt);
+            hurt = (dealt > 0 ? ClaimCheck.strike(living, source, dealt, eh::landed) : ClaimCheck.touch(player, living, eh::landed))
+                == ClaimCheck.Answer.HURT;
         } finally {
             DEALING.remove();
         }

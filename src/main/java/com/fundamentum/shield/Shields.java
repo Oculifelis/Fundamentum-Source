@@ -438,10 +438,11 @@ public final class Shields {
             if (!ClaimCheck.mayHit(user, target)) {
                 continue;
             }
-            WeaponHook h = FEnchantments.fire(new WeaponHook("on_bash", level, user, stack, target).damage((float) bash.damage())
+            WeaponHook h = FEnchantments.fireHit(new WeaponHook("on_bash", level, user, stack, target).damage((float) bash.damage())
                 .knockback(bash.knockback()));
-            if (h.damage > 0) {
-                target.hurtServer(level, source, h.damage);
+            // A claim that refuses the hit refuses the shove with it.
+            if (!(h.damage > 0 ? ClaimCheck.strike(target, source, h.damage, h::landed) : ClaimCheck.touch(user, target, h::landed)).allowed()) {
+                continue;
             }
             stagger(target, user, h.knockback, (int) Math.round(bash.staggerTicks() * h.stagger));
             hits++;

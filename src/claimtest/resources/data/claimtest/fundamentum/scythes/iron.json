@@ -1,0 +1,8 @@
+{
+  "item": "minecraft:iron_hoe",
+  "damage": 7,
+  "moves": {
+    "reap_pull": {},
+    "crescent_wave": {}
+  }
+}
